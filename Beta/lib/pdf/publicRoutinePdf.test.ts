@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+
+import type { PublicRoutineSnapshot } from "@/lib/data/publicRoutine";
+import { generatePublicRoutinePdf } from "@/lib/pdf/publicRoutinePdf";
+
+function snapshot(overrides: Partial<PublicRoutineSnapshot> = {}): PublicRoutineSnapshot {
+  return {
+    schemaVersion: 1,
+    trainer: {
+      name: "Coach Ana",
+      logoUrl: null,
+      primaryColor: "#123456",
+      secondaryColor: "#f1f5f9",
+    },
+    routine: {
+      sourceRoutineId: "33333333-3333-4333-8333-333333333333",
+      name: "Fuerza base",
+      goal: "Hipertrofia",
+      estimatedMinutes: 45,
+      startDate: "2026-12-01",
+      endDate: null,
+      days: 2,
+      startWeekday: 1,
+    },
+    exercises: [
+      {
+        dayNumber: 2,
+        orderIndex: 0,
+        name: "Remo con barra",
+        sets: 2,
+        reps: 12,
+        time: null,
+        restSeconds: 45,
+        intensityPercent: 65,
+        setsDetail: [],
+      },
+      {
+        dayNumber: 1,
+        orderIndex: 0,
+        name: "Sentadilla",
+        sets: 3,
+        reps: 10,
+        time: null,
+        restSeconds: 60,
+        intensityPercent: 70,
+        setsDetail: [
+          { setNumber: 1, reps: 10, weightKg: 40, unit: "reps", durationSeconds: null },
+          { setNumber: 2, reps: null, weightKg: null, unit: "time", durationSeconds: 45 },
+        ],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function expectValidPdf(bytes: Buffer): void {
+  expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(bytes.subarray(-6).toString("latin1").trim()).toBe("%%EOF");
+  expect(bytes.toString("latin1")).toContain("startxref");
+}
+
+describe("public routine PDF", () => {
+  it("renders a valid PDF carrying the frozen trainer branding and metadata", async () => {
+    const bytes = await generatePublicRoutinePdf(snapshot());
+    const raw = bytes.toString("latin1");
+
+    expectValidPdf(bytes);
+    expect(raw).toContain("Coach Ana");
+    expect(raw).toContain("Fuerza base");
+    expect(raw).toContain("Rutina de entrenamiento");
+    expect(raw).toContain("EntrenaMos");
+  });
+
+  it("renders a valid PDF for a routine without exercises", async () => {
+    const bytes = await generatePublicRoutinePdf(
+      snapshot({ exercises: [], routine: { ...snapshot().routine, days: 1, estimatedMinutes: 0 } }),
+    );
+
+    expectValidPdf(bytes);
+  });
+
+  it("renders dataset combinations of reps, time, weight and intensity without failing", async () => {
+    const bytes = await generatePublicRoutinePdf(
+      snapshot({
+        exercises: [
+          {
+            dayNumber: 1,
+            orderIndex: 0,
+            name: "Plancha",
+            sets: 1,
+            reps: null,
+            time: "45s",
+            restSeconds: 0,
+            intensityPercent: null,
+            setsDetail: [{ setNumber: 1, reps: null, weightKg: null, unit: "time", durationSeconds: 45 }],
+          },
+        ],
+      }),
+    );
+
+    expectValidPdf(bytes);
+  });
+
+  it("handles accented and emoji content through the Unicode font path", async () => {
+    const bytes = await generatePublicRoutinePdf(
+      snapshot({
+        trainer: { ...snapshot().trainer, name: "Entrenador Ñandú 💪" },
+        routine: { ...snapshot().routine, name: "Rutina de miércoles · alta intensidad" },
+      }),
+    );
+
+    expectValidPdf(bytes);
+  });
+
+  it("reuses the provided font instead of resolving the bundled one", async () => {
+    const bundledFont = await generatePublicRoutinePdf(snapshot());
+    expectValidPdf(bundledFont);
+
+    // Any non-TTF bytes must be rejected by PDFKit, proving options.font is used.
+    await expect(generatePublicRoutinePdf(snapshot(), { font: Buffer.from("not-a-font") })).rejects.toBeDefined();
+  });
+});
