@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { PublicRoutineSnapshot } from "@/lib/data/publicRoutine";
+import { publicRoutinePdfThemeError, type PublicRoutineSnapshot } from "@/lib/data/publicRoutine";
 import {
   generatePublicRoutinePdf,
   PDF_BRAND_SIGNATURE,
@@ -10,12 +10,17 @@ import { tinyPng } from "../../test/helpers/pngFixture";
 
 function snapshot(overrides: Partial<PublicRoutineSnapshot> = {}): PublicRoutineSnapshot {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     trainer: {
       name: "Coach Ana",
       logoUrl: null,
       primaryColor: "#123456",
       secondaryColor: "#f1f5f9",
+    },
+    pdfTheme: {
+      primaryColor: "#17243A",
+      secondaryColor: "#E9E2D5",
+      accentColor: "#B8794A",
     },
     routine: {
       sourceRoutineId: "33333333-3333-4333-8333-333333333333",
@@ -74,6 +79,24 @@ describe("public routine PDF", () => {
     expect(raw).toContain("Fuerza base");
     expect(raw).toContain("Rutina de entrenamiento");
     expect(raw).toContain("EntrenaMos");
+  });
+
+  it("requires readable primary and accent colors while allowing a white page", () => {
+    expect(publicRoutinePdfThemeError({
+      primaryColor: "#17243A",
+      secondaryColor: "#E9E2D5",
+      accentColor: "#B8794A",
+    })).toBeNull();
+    expect(publicRoutinePdfThemeError({
+      primaryColor: "#E9E2D5",
+      secondaryColor: "#FFFFFF",
+      accentColor: "#B8794A",
+    })).toContain("color principal");
+    expect(publicRoutinePdfThemeError({
+      primaryColor: "#17243A",
+      secondaryColor: "#E9E2D5",
+      accentColor: "#E9E2D5",
+    })).toContain("color de acento");
   });
 
   it("renders a valid PDF for a routine without exercises", async () => {

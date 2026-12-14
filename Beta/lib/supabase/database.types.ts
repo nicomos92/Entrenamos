@@ -33,6 +33,9 @@ export interface Database {
           logo_url: string | null;
           brand_primary: string | null;
           brand_secondary: string | null;
+          pdf_theme_primary: string | null;
+          pdf_theme_secondary: string | null;
+          pdf_theme_accent: string | null;
           created_at: string;
         };
         Insert: {
@@ -43,6 +46,9 @@ export interface Database {
           logo_url?: string | null;
           brand_primary?: string | null;
           brand_secondary?: string | null;
+          pdf_theme_primary?: string | null;
+          pdf_theme_secondary?: string | null;
+          pdf_theme_accent?: string | null;
           created_at?: string;
         };
         Update: Partial<{
@@ -52,6 +58,9 @@ export interface Database {
           logo_url: string | null;
           brand_primary: string | null;
           brand_secondary: string | null;
+          pdf_theme_primary: string | null;
+          pdf_theme_secondary: string | null;
+          pdf_theme_accent: string | null;
         }>;
         Relationships: [];
       };

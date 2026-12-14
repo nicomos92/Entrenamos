@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types/form";
 import {
+  publicRoutinePdfThemeError,
+  type PublicRoutinePdfTheme,
+} from "@/lib/data/publicRoutine";
+import {
   createOrReplacePublicRoutinePdf,
   revokePublicRoutinePublication,
   setRoutinePublicLogo,
@@ -23,6 +27,7 @@ export interface PublicRoutineActionState {
   success?: boolean;
   error?: string;
   publicToken?: string;
+  warning?: string;
 }
 
 async function requireTrainerId(): Promise<string> {
@@ -32,20 +37,47 @@ async function requireTrainerId(): Promise<string> {
   return user.id;
 }
 
-export async function publishPublicRoutine(routineId: string): Promise<PublicRoutineActionState> {
+export async function publishPublicRoutine(
+  routineId: string,
+  pdfTheme: PublicRoutinePdfTheme,
+  saveThemeAsDefault: boolean,
+): Promise<PublicRoutineActionState> {
   try {
     const trainerId = await requireTrainerId();
-    const publication = await createOrReplacePublicRoutinePdf({ routineId, trainerId });
+    const themeError = publicRoutinePdfThemeError(pdfTheme);
+    if (themeError) return { error: themeError };
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId, trainerId, pdfTheme });
+    let warning: string | undefined;
+    if (saveThemeAsDefault) {
+      const supabase = await createClient();
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({
+          pdf_theme_primary: pdfTheme.primaryColor,
+          pdf_theme_secondary: pdfTheme.secondaryColor,
+          pdf_theme_accent: pdfTheme.accentColor,
+        })
+        .eq("id", trainerId)
+        .eq("role", "trainer")
+        .select("id")
+        .maybeSingle();
+      if (error || !data) warning = "El PDF se publicó, pero no se pudo guardar esta paleta como predeterminada.";
+    }
     revalidatePath(`/trainer/routines/${routineId}`);
     revalidatePath("/trainer/routines");
-    return { success: true, publicToken: publication.publicToken };
+    return { success: true, publicToken: publication.publicToken, warning };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "No se pudo publicar el PDF." };
   }
 }
 
-export async function regeneratePublicRoutinePdf(routineId: string): Promise<PublicRoutineActionState> {
-  return publishPublicRoutine(routineId);
+export async function regeneratePublicRoutinePdf(
+  routineId: string,
+  pdfTheme: PublicRoutinePdfTheme,
+  saveThemeAsDefault: boolean,
+): Promise<PublicRoutineActionState> {
+  return publishPublicRoutine(routineId, pdfTheme, saveThemeAsDefault);
 }
 
 export async function revokePublicRoutine(routineId: string): Promise<PublicRoutineActionState> {

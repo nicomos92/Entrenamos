@@ -4,9 +4,11 @@ import PDFDocument from "pdfkit/js/pdfkit.standalone.js";
 
 import type {
   PublicRoutineExercise,
+  PublicRoutinePdfTheme,
   PublicRoutineSnapshot,
   PublicRoutineSet,
 } from "@/lib/data/publicRoutine";
+import { DEFAULT_PUBLIC_ROUTINE_PDF_THEME } from "@/lib/data/publicRoutine";
 
 const PAGE_MARGIN = 48;
 const CONTENT_WIDTH = 499;
@@ -14,8 +16,9 @@ const LOGO_BOX = 64;
 const BODY_COLOR = "#243047";
 const MUTED_COLOR = "#64748b";
 const BORDER_COLOR = "#e2e8f0";
-const DEFAULT_PRIMARY_COLOR = "#16724b";
-const DEFAULT_SECONDARY_COLOR = "#eef5f0";
+const DEFAULT_PRIMARY_COLOR = DEFAULT_PUBLIC_ROUTINE_PDF_THEME.primaryColor;
+const DEFAULT_SECONDARY_COLOR = DEFAULT_PUBLIC_ROUTINE_PDF_THEME.secondaryColor;
+const DEFAULT_ACCENT_COLOR = DEFAULT_PUBLIC_ROUTINE_PDF_THEME.accentColor;
 
 /** Brand signature printed at the bottom of every generated page. */
 export const PDF_BRAND_SIGNATURE = "Powered by EntrenaMOS | SIMos";
@@ -108,8 +111,10 @@ function drawHeader(
   snapshot: PublicRoutineSnapshot,
   logo: Buffer | null,
 ): void {
-  const primaryColor = safeHexColor(snapshot.trainer.primaryColor, DEFAULT_PRIMARY_COLOR);
-  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const theme = resolvePdfTheme(snapshot);
+  const primaryColor = theme.primaryColor;
+  const secondaryColor = safeBackgroundColor(theme.secondaryColor);
+  const accentColor = theme.accentColor;
   const logoX = PAGE_MARGIN + CONTENT_WIDTH - 20 - LOGO_BOX;
   const logoY = PAGE_MARGIN + 14;
   const textWidth = CONTENT_WIDTH - 20 - 20 - LOGO_BOX - 12;
@@ -117,6 +122,7 @@ function drawHeader(
   document.roundedRect(PAGE_MARGIN, PAGE_MARGIN, CONTENT_WIDTH, 104, 12).fillColor(secondaryColor).fill();
   document.save();
   document.roundedRect(PAGE_MARGIN, PAGE_MARGIN, 7, 104, 3).fillColor(primaryColor).fill();
+  document.roundedRect(PAGE_MARGIN + 7, PAGE_MARGIN + 14, 3, 76, 1).fillColor(accentColor).fill();
   document.restore();
   document.fillColor(primaryColor).fontSize(9).text("PLAN DE ENTRENAMIENTO", PAGE_MARGIN + 20, PAGE_MARGIN + 14, {
     width: textWidth,
@@ -198,7 +204,7 @@ function drawPageFooter(document: PDFDocument, pageNumber: number): void {
 }
 
 function drawRoutineMetadata(document: PDFDocument, snapshot: PublicRoutineSnapshot): void {
-  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const secondaryColor = safeBackgroundColor(resolvePdfTheme(snapshot).secondaryColor);
   const startY = document.y + 18;
   const metadata = [
     `${snapshot.routine.days} ${snapshot.routine.days === 1 ? "d\u00eda" : "d\u00edas"}`,
@@ -217,10 +223,12 @@ function drawRoutineMetadata(document: PDFDocument, snapshot: PublicRoutineSnaps
 }
 
 function drawDayHeading(document: PDFDocument, dayNumber: number, snapshot: PublicRoutineSnapshot): void {
-  const primaryColor = safeHexColor(snapshot.trainer.primaryColor, DEFAULT_PRIMARY_COLOR);
-  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const theme = resolvePdfTheme(snapshot);
+  const primaryColor = theme.primaryColor;
+  const secondaryColor = safeBackgroundColor(theme.secondaryColor);
   const headingY = document.y + 2;
   document.roundedRect(PAGE_MARGIN, headingY, CONTENT_WIDTH, 25, 5).fillColor(secondaryColor).fill();
+  document.roundedRect(PAGE_MARGIN, headingY, 4, 25, 2).fillColor(theme.accentColor).fill();
   document.fillColor(primaryColor).fontSize(11).text(`D\u00cdA ${String(dayNumber).padStart(2, "0")}`, PAGE_MARGIN + 10, headingY + 7);
   document.y = headingY + 35;
 }
@@ -230,25 +238,26 @@ function drawExercise(
   exercise: PublicRoutineExercise,
   snapshot: PublicRoutineSnapshot,
 ): void {
-  const primaryColor = safeHexColor(snapshot.trainer.primaryColor, DEFAULT_PRIMARY_COLOR);
-  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const theme = resolvePdfTheme(snapshot);
+  const primaryColor = theme.primaryColor;
+  const secondaryColor = safeBackgroundColor(theme.secondaryColor);
   const contentX = PAGE_MARGIN + 14;
   const contentWidth = CONTENT_WIDTH - 28;
   const freeText = isFreeTextExercise(exercise);
   const hasPrescription = exercise.setsDetail.length > 0 || exercise.sets > 0;
   const description = exercise.description?.trim() ?? "";
   const summary = hasPrescription ? formatExerciseSummary(exercise) : "";
-  drawExerciseHeading(document, exercise.name, summary, primaryColor, secondaryColor);
+  drawExerciseHeading(document, exercise.name, summary, primaryColor, secondaryColor, theme.accentColor);
 
   if (description) {
-    drawInstructionPages(document, exercise.name, description, primaryColor, secondaryColor, contentX, contentWidth);
+    drawInstructionPages(document, exercise.name, description, primaryColor, secondaryColor, theme.accentColor, contentX, contentWidth);
   } else if (freeText) {
     document.fillColor(MUTED_COLOR).fontSize(9).text("Indicaci\u00f3n libre", contentX, document.y);
     document.y += 16;
   }
 
   if (!freeText) {
-    drawSetRows(document, exercise, primaryColor, secondaryColor, contentX, contentWidth);
+    drawSetRows(document, exercise, primaryColor, secondaryColor, theme.accentColor, contentX, contentWidth);
   }
   document.y += 7;
 }
@@ -259,6 +268,7 @@ function drawExerciseHeading(
   summary: string,
   primaryColor: string,
   secondaryColor: string,
+  accentColor: string,
   continuation = false,
 ): void {
   ensureSpace(document, 42);
@@ -266,6 +276,7 @@ function drawExerciseHeading(
   document.roundedRect(PAGE_MARGIN, y, CONTENT_WIDTH, 38, 6).fillColor(secondaryColor).fill();
   document.save();
   document.roundedRect(PAGE_MARGIN, y, 3, 38, 2).fillColor(primaryColor).fill();
+  document.roundedRect(PAGE_MARGIN + 4, y + 7, 2, 24, 1).fillColor(accentColor).fill();
   document.restore();
   document.fillColor(BODY_COLOR).fontSize(10).text(
     continuation ? `${name} (continuaci\u00f3n)` : name,
@@ -288,6 +299,7 @@ function drawInstructionPages(
   description: string,
   primaryColor: string,
   secondaryColor: string,
+  accentColor: string,
   contentX: number,
   contentWidth: number,
 ): void {
@@ -296,7 +308,7 @@ function drawInstructionPages(
 
   while (lineIndex < lines.length) {
     if (ensureSpace(document, 48)) {
-      drawExerciseHeading(document, name, "", primaryColor, secondaryColor, true);
+      drawExerciseHeading(document, name, "", primaryColor, secondaryColor, accentColor, true);
     }
     const availableHeight = document.page.height - document.page.margins.bottom - document.y - 14;
     const maxLines = Math.max(1, Math.floor((availableHeight - 10) / 13));
@@ -318,12 +330,13 @@ function drawSetRows(
   exercise: PublicRoutineExercise,
   primaryColor: string,
   secondaryColor: string,
+  accentColor: string,
   contentX: number,
   contentWidth: number,
 ): void {
   for (const sets of chunk(exercise.setsDetail, 3)) {
     if (ensureSpace(document, 28)) {
-      drawExerciseHeading(document, exercise.name, "", primaryColor, secondaryColor, true);
+      drawExerciseHeading(document, exercise.name, "", primaryColor, secondaryColor, accentColor, true);
     }
     const rowY = document.y;
     const gap = 7;
@@ -342,6 +355,14 @@ function drawSetRows(
     });
     document.y = rowY + 28;
   }
+}
+
+function resolvePdfTheme(snapshot: PublicRoutineSnapshot): PublicRoutinePdfTheme {
+  return {
+    primaryColor: safeHexColor(snapshot.pdfTheme?.primaryColor ?? null, DEFAULT_PRIMARY_COLOR),
+    secondaryColor: safeHexColor(snapshot.pdfTheme?.secondaryColor ?? null, DEFAULT_SECONDARY_COLOR),
+    accentColor: safeHexColor(snapshot.pdfTheme?.accentColor ?? null, DEFAULT_ACCENT_COLOR),
+  };
 }
 
 function wrapTextLines(document: PDFDocument, value: string, width: number, fontSize: number): string[] {

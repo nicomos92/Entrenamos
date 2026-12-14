@@ -9,12 +9,13 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => state.client,
 }));
 
-import { PUBLIC_ROUTINE_PDF_BUCKET } from "@/lib/data/publicRoutine";
+import { DEFAULT_PUBLIC_ROUTINE_PDF_THEME, PUBLIC_ROUTINE_PDF_BUCKET } from "@/lib/data/publicRoutine";
 import {
   buildPublicRoutineSnapshot,
   createOrReplacePublicRoutinePdf,
   downloadActivePublicRoutinePdf,
   loadActivePublicRoutineSnapshot,
+  loadTrainerPublicRoutinePublication,
   revokePublicRoutinePublication,
   setRoutinePublicLogo,
   storePublicRoutinePdfVersion,
@@ -143,6 +144,26 @@ describe("public routine PDF contract", () => {
     expect(fake.files.has(storagePath)).toBe(true);
     const served = await downloadActivePublicRoutinePdf(publication.publicToken);
     expect(served?.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("loads the active PDF theme instead of the trainer's newer defaults", async () => {
+    const fake = useFake(seedWorld());
+    const frozenTheme = {
+      primaryColor: "#102030",
+      secondaryColor: "#DDEEFF",
+      accentColor: "#A04020",
+    };
+    const publication = await createOrReplacePublicRoutinePdf({
+      routineId: ROUTINE_ID,
+      trainerId: TRAINER_ID,
+      pdfTheme: frozenTheme,
+    });
+    fake.tables.profiles[0].pdf_theme_primary = "#334455";
+
+    const loaded = await loadTrainerPublicRoutinePublication(ROUTINE_ID, TRAINER_ID);
+
+    expect(loaded?.activeVersionId).toBe(publication.activeVersionId);
+    expect(loaded?.activePdfTheme).toEqual(frozenTheme);
   });
 
   it("projects routine-only text exercises without set prescriptions", async () => {
@@ -300,7 +321,9 @@ describe("public routine PDF contract", () => {
 
     const snapshot = await buildPublicRoutineSnapshot(ROUTINE_ID, TRAINER_ID);
 
-    expect(Object.keys(snapshot).sort()).toEqual(["exercises", "routine", "schemaVersion", "trainer"]);
+    expect(Object.keys(snapshot).sort()).toEqual(["exercises", "pdfTheme", "routine", "schemaVersion", "trainer"]);
+    expect(snapshot.schemaVersion).toBe(2);
+    expect(snapshot.pdfTheme).toEqual(DEFAULT_PUBLIC_ROUTINE_PDF_THEME);
     expect(Object.keys(snapshot.trainer).sort()).toEqual(["logoUrl", "name", "primaryColor", "secondaryColor"]);
     expect(Object.keys(snapshot.routine).sort()).toEqual([
       "days",
@@ -348,6 +371,37 @@ describe("public routine PDF contract", () => {
     for (const privateColumn of ["email", "student", "payment", "message", "body_metric"]) {
       expect(requestedColumns.some((columns) => columns.includes(privateColumn))).toBe(false);
     }
+  });
+
+  it("freezes a custom PDF theme without replacing trainer branding colors", async () => {
+    const theme = {
+      primaryColor: "#17243A",
+      secondaryColor: "#E9E2D5",
+      accentColor: "#B8794A",
+    };
+    const fake = useFake(seedWorld());
+
+    const snapshot = await buildPublicRoutineSnapshot(ROUTINE_ID, TRAINER_ID, theme);
+
+    expect(snapshot.pdfTheme).toEqual(theme);
+    expect(snapshot.trainer.primaryColor).toBe("#123456");
+    expect(snapshot.trainer.secondaryColor).toBe("#f1f5f9");
+    expect(fake.tables.profiles[0].brand_primary).toBe("#123456");
+  });
+
+  it("uses the trainer's saved PDF palette when a publication does not override it", async () => {
+    const fake = useFake(seedWorld());
+    fake.tables.profiles[0].pdf_theme_primary = "#1A2B3C";
+    fake.tables.profiles[0].pdf_theme_secondary = "#E8E4DA";
+    fake.tables.profiles[0].pdf_theme_accent = "#A75E35";
+
+    const snapshot = await buildPublicRoutineSnapshot(ROUTINE_ID, TRAINER_ID);
+
+    expect(snapshot.pdfTheme).toEqual({
+      primaryColor: "#1A2B3C",
+      secondaryColor: "#E8E4DA",
+      accentColor: "#A75E35",
+    });
   });
 
   it("leaves the previous active version untouched when storing a replacement PDF fails", async () => {

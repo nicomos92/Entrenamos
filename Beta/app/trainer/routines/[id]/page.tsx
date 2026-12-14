@@ -4,6 +4,7 @@ import { ArrowLeft, ListChecks, PlusCircle, CalendarRange, Copy } from "lucide-r
 import { requireProfile } from "@/lib/auth";
 import { getExercises } from "@/lib/data/trainer";
 import { loadTrainerPublicRoutinePublication } from "@/lib/data/publicRoutineStorage";
+import { DEFAULT_PUBLIC_ROUTINE_PDF_THEME } from "@/lib/data/publicRoutine";
 import { DeleteButton } from "@/app/components/shared/DeleteButton";
 import { ActionForm } from "@/app/components/shared/ActionForm";
 import { deleteRoutine, updateRoutine, publishRoutine } from "@/app/trainer/routines/actions";
@@ -166,6 +167,11 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
       <article className="glass-card rounded-3xl p-5">
         <PublicRoutineControls
           initialToken={publicPublication?.activeVersionId ? publicPublication.publicToken : null}
+          initialPdfTheme={publicPublication?.activePdfTheme ?? {
+            primaryColor: profile.pdf_theme_primary ?? DEFAULT_PUBLIC_ROUTINE_PDF_THEME.primaryColor,
+            secondaryColor: profile.pdf_theme_secondary ?? DEFAULT_PUBLIC_ROUTINE_PDF_THEME.secondaryColor,
+            accentColor: profile.pdf_theme_accent ?? DEFAULT_PUBLIC_ROUTINE_PDF_THEME.accentColor,
+          }}
           profileLogoUrl={profile.logo_url ?? null}
           routineId={id}
           routineLogoUrl={routine.public_logo_url ?? null}

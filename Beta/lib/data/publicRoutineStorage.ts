@@ -5,6 +5,9 @@ import {
   PUBLIC_ROUTINE_PDF_BUCKET,
   type ActivePublicRoutineVersion,
   type PublicRoutinePublication,
+  DEFAULT_PUBLIC_ROUTINE_PDF_THEME,
+  PUBLIC_ROUTINE_SNAPSHOT_VERSION,
+  type PublicRoutinePdfTheme,
   type PublicRoutineSnapshot,
 } from "@/lib/data/publicRoutine";
 import { generatePublicRoutinePdf } from "@/lib/pdf/publicRoutinePdf";
@@ -236,7 +239,10 @@ export async function createPublicRoutinePublication(input: {
   return toPublication(data);
 }
 
-export async function loadTrainerPublicRoutinePublication(routineId: string, trainerId: string): Promise<PublicRoutinePublication | null> {
+export async function loadTrainerPublicRoutinePublication(
+  routineId: string,
+  trainerId: string,
+): Promise<PublicRoutinePublication | null> {
   const client = createAdminClient();
   const { data, error } = await client
     .from("public_routine_publications")
@@ -245,16 +251,36 @@ export async function loadTrainerPublicRoutinePublication(routineId: string, tra
     .eq("trainer_id", trainerId)
     .maybeSingle();
   if (error) throw new Error(`No se pudo cargar la publicación pública: ${error.message}`);
-  return data ? toPublication(data) : null;
+  if (!data) return null;
+
+  let activePdfTheme: PublicRoutinePdfTheme | null = null;
+  if (data.active_version_id) {
+    const { data: activeVersion, error: versionError } = await client
+      .from("public_routine_versions")
+      .select("snapshot")
+      .eq("id", data.active_version_id)
+      .eq("publication_id", data.id)
+      .eq("status", "active")
+      .maybeSingle();
+    if (versionError) throw new Error(`No se pudo cargar el tema de la versión pública: ${versionError.message}`);
+    const snapshot = activeVersion?.snapshot as PublicRoutineSnapshot | undefined;
+    activePdfTheme = snapshot?.pdfTheme ?? null;
+  }
+
+  return { ...toPublication(data), activePdfTheme };
 }
 
-export async function buildPublicRoutineSnapshot(routineId: string, trainerId: string): Promise<PublicRoutineSnapshot> {
+export async function buildPublicRoutineSnapshot(
+  routineId: string,
+  trainerId: string,
+  pdfTheme?: PublicRoutinePdfTheme,
+): Promise<PublicRoutineSnapshot> {
   const client = createAdminClient();
   await assertRoutineOwnership(client, routineId, trainerId);
 
   const [{ data: routine, error: routineError }, { data: profile, error: profileError }] = await Promise.all([
     client.from("routines").select("id, name, goal, estimated_minutes, start_date, end_date, days, start_weekday, public_logo_url").eq("id", routineId).single(),
-    client.from("profiles").select("full_name, logo_url, brand_primary, brand_secondary").eq("id", trainerId).single(),
+    client.from("profiles").select("full_name, logo_url, brand_primary, brand_secondary, pdf_theme_primary, pdf_theme_secondary, pdf_theme_accent").eq("id", trainerId).single(),
   ]);
   if (routineError || !routine) throw new Error(`No se pudo cargar la rutina: ${routineError?.message ?? "no encontrada"}`);
   if (profileError || !profile) throw new Error(`No se pudo cargar la marca del entrenador: ${profileError?.message ?? "no encontrada"}`);
@@ -274,7 +300,7 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
   if (setsError) throw new Error(`No se pudieron cargar las series: ${setsError.message}`);
 
   return {
-    schemaVersion: 1,
+    schemaVersion: PUBLIC_ROUTINE_SNAPSHOT_VERSION,
     trainer: {
       name: profile.full_name,
       // The routine may carry its own logo for shared PDFs; the profile one is
@@ -282,6 +308,11 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
       logoUrl: routine.public_logo_url ?? profile.logo_url,
       primaryColor: profile.brand_primary,
       secondaryColor: profile.brand_secondary,
+    },
+    pdfTheme: pdfTheme ?? {
+      primaryColor: profile.pdf_theme_primary ?? DEFAULT_PUBLIC_ROUTINE_PDF_THEME.primaryColor,
+      secondaryColor: profile.pdf_theme_secondary ?? DEFAULT_PUBLIC_ROUTINE_PDF_THEME.secondaryColor,
+      accentColor: profile.pdf_theme_accent ?? DEFAULT_PUBLIC_ROUTINE_PDF_THEME.accentColor,
     },
     routine: {
       sourceRoutineId: routine.id,
@@ -314,8 +345,12 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
   };
 }
 
-export async function createOrReplacePublicRoutinePdf(input: { routineId: string; trainerId: string }): Promise<PublicRoutinePublication> {
-  const snapshot = await buildPublicRoutineSnapshot(input.routineId, input.trainerId);
+export async function createOrReplacePublicRoutinePdf(input: {
+  routineId: string;
+  trainerId: string;
+  pdfTheme?: PublicRoutinePdfTheme;
+}): Promise<PublicRoutinePublication> {
+  const snapshot = await buildPublicRoutineSnapshot(input.routineId, input.trainerId, input.pdfTheme);
   const logo = await loadTrainerLogoBytes(snapshot.trainer.logoUrl);
   const pdfBytes = await generatePublicRoutinePdf(snapshot, { logo });
   let publication = await loadTrainerPublicRoutinePublication(input.routineId, input.trainerId);
