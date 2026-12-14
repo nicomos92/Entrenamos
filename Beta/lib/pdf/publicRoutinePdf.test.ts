@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { PublicRoutineSnapshot } from "@/lib/data/publicRoutine";
-import { generatePublicRoutinePdf } from "@/lib/pdf/publicRoutinePdf";
+import {
+  generatePublicRoutinePdf,
+  PDF_BRAND_SIGNATURE,
+  trainerMonogram,
+} from "@/lib/pdf/publicRoutinePdf";
+import { tinyPng } from "../../test/helpers/pngFixture";
 
 function snapshot(overrides: Partial<PublicRoutineSnapshot> = {}): PublicRoutineSnapshot {
   return {
@@ -118,5 +123,57 @@ describe("public routine PDF", () => {
 
     // Any non-TTF bytes must be rejected by PDFKit, proving options.font is used.
     await expect(generatePublicRoutinePdf(snapshot(), { font: Buffer.from("not-a-font") })).rejects.toBeDefined();
+  });
+});
+
+describe("public routine PDF branding", () => {
+  it("prints the brand signature the product asks for", () => {
+    expect(PDF_BRAND_SIGNATURE).toBe("Powered by EntrenaMOS | SIMos");
+  });
+
+  it("derives a monogram from the trainer name", () => {
+    expect(trainerMonogram("Coach Ana")).toBe("CA");
+    expect(trainerMonogram("Ana")).toBe("AN");
+    expect(trainerMonogram("  ")).toBe("?");
+  });
+
+  it("embeds the trainer logo as an image object", async () => {
+    const bytes = await generatePublicRoutinePdf(snapshot(), { logo: tinyPng() });
+
+    expectValidPdf(bytes);
+    expect(bytes.toString("latin1")).toContain("/Subtype /Image");
+  });
+
+  it("falls back to the monogram when the logo bytes are unusable", async () => {
+    const bytes = await generatePublicRoutinePdf(snapshot(), { logo: Buffer.from("not an image") });
+
+    expectValidPdf(bytes);
+    expect(bytes.toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
+  it("embeds the logo once instead of duplicating it on every page", async () => {
+    const longRoutine = snapshot({
+      exercises: Array.from({ length: 40 }, (_, index) => ({
+        dayNumber: index + 1,
+        orderIndex: 0,
+        name: `Ejercicio ${index + 1}`,
+        sets: 3,
+        reps: 10,
+        time: null,
+        restSeconds: 60,
+        intensityPercent: 70,
+        setsDetail: [],
+      })),
+    });
+    const imageObjects = (pdf: Buffer) => pdf.toString("latin1").match(/\/Subtype \/Image/g)?.length ?? 0;
+
+    const onePage = await generatePublicRoutinePdf(snapshot(), { logo: tinyPng() });
+    const manyPages = await generatePublicRoutinePdf(longRoutine, { logo: tinyPng() });
+
+    expectValidPdf(manyPages);
+    const pageCount = Number(/\/Count (\d+)/.exec(manyPages.toString("latin1"))?.[1] ?? "0");
+    expect(pageCount).toBeGreaterThan(1);
+    expect(imageObjects(manyPages)).toBeGreaterThan(0);
+    expect(imageObjects(manyPages)).toBe(imageObjects(onePage));
   });
 });

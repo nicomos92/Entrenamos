@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeSupabase, type FakeSupabase } from "../../test/helpers/fakeSupabase";
+import { pngResponse } from "../../test/helpers/pngFixture";
 
 const { state } = vi.hoisted(() => ({ state: { client: null as unknown } }));
 
@@ -374,5 +375,116 @@ describe("public routine PDF contract", () => {
     expect(PUBLIC_ROUTINE_PDF_BUCKET).toBe("public-routine-pdfs");
     expect(fake.files.size).toBe(1);
     expect([...fake.files.keys()][0]).toMatch(new RegExp(`^${TRAINER_ID}/`));
+  });
+});
+
+describe("trainer logo on the public PDF", () => {
+  const SUPABASE_URL = "https://project.supabase.co";
+  const LOGO_URL = `${SUPABASE_URL}/storage/v1/object/public/logos/${TRAINER_ID}/logo.png?v=1`;
+
+  function seedWithLogo(logoUrl: string): FakeSupabase {
+    const fake = seedWorld();
+    fake.tables.profiles[0].logo_url = logoUrl;
+    return fake;
+  }
+
+  function logoFetchMock() {
+    return vi.fn(async (url: string) => {
+      if (!url.startsWith(SUPABASE_URL) && !url.startsWith("http://127.0.0.1")) {
+        throw new Error(`Unexpected logo origin: ${url}`);
+      }
+      return pngResponse();
+    });
+  }
+
+  function publishedPdf(fake: FakeSupabase, publicationId: string): Buffer {
+    return fake.files.get(`${TRAINER_ID}/${publicationId}/v1.pdf`) ?? Buffer.alloc(0);
+  }
+
+  beforeEach(() => {
+    state.client = null;
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE_URL);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("embeds the logo resolved from our own Storage host", async () => {
+    const fetchMock = logoFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
+    const fake = useFake(seedWithLogo(LOGO_URL));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(LOGO_URL);
+    expect(publishedPdf(fake, publication.id).toString("latin1")).toContain("/Subtype /Image");
+  });
+
+  it("refuses to fetch a logo from a foreign host", async () => {
+    const fetchMock = vi.fn(async () => pngResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const fake = useFake(seedWithLogo("http://169.254.169.254/latest/meta-data/iam/security-credentials/"));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(publishedPdf(fake, publication.id).toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
+  it("allows the local Supabase instance over http during development", async () => {
+    const localUrl = `http://127.0.0.1:54321/storage/v1/object/public/logos/${TRAINER_ID}/logo.png`;
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    const fetchMock = logoFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
+    const fake = useFake(seedWithLogo(localUrl));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(fetchMock).toHaveBeenCalledWith(localUrl, expect.objectContaining({ cache: "no-store" }));
+    expect(publishedPdf(fake, publication.id).toString("latin1")).toContain("/Subtype /Image");
+  });
+
+  it("ignores responses that are not a PNG or JPEG image", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>not an image</html>", { status: 200, headers: { "content-type": "text/html" } })),
+    );
+    const fake = useFake(seedWithLogo(`${LOGO_URL}&next=1`));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(publishedPdf(fake, publication.id).toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
+  it("ignores a logo larger than the upload limit", async () => {
+    const oversized = new Uint8Array(3 * 1024 * 1024 + 1);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(oversized, { status: 200, headers: { "content-type": "image/png" } })),
+    );
+    const fake = useFake(seedWithLogo(LOGO_URL));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(publishedPdf(fake, publication.id).toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
+  it("publishes anyway when the logo request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("network down");
+      }),
+    );
+    const fake = useFake(seedWithLogo(LOGO_URL));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(publication.publicToken).toMatch(/^[a-f0-9]{48}$/);
+    expect(fake.versions[0].status).toBe("active");
+    expect(publishedPdf(fake, publication.id).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   });
 });
