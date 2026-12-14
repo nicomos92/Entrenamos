@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useCallback, useEffect } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { Repeat, Timer, Gauge, CheckCircle2, ArrowRight, Star, ImageIcon, Video, SkipForward, MessageSquareText, Dumbbell, Moon } from "lucide-react";
 import { Metric } from "@/app/components/shared/Metric";
 import { finishSession } from "@/app/student/workout/actions";
@@ -24,6 +24,10 @@ interface PlannedSetConfig {
   weightKg: string;
   reps: string;
   durationSeconds: string;
+}
+
+function getElapsedMinutes(startedAt: number) {
+  return Math.max(1, Math.round((Date.now() - startedAt) / 60000));
 }
 
 function RestTimer({ rest, onFinish }: { rest: number; onFinish: () => void }) {
@@ -209,6 +213,7 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
   const [showFeedback, setShowFeedback] = useState(false);
 
   const dayExercises = assignment.exercises.filter((e) => e.dayNumber === selectedDay);
+  const totalExercises = dayExercises.length;
   const exercise = dayExercises[activeIndex];
   const progress = Math.round(((activeIndex + 1) / dayExercises.length) * 100);
 
@@ -220,32 +225,29 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
     setCompletedIds([]);
   };
 
-  const finish = useCallback(
-    (completed: string[]) => {
-      const elapsedMinutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
-      startTransition(() => {
-        finishSession({
-          assignmentId: assignment.assignmentId,
-          routineId: assignment.routineId,
-          totalExercises: dayExercises.length,
-          completedExerciseIds: completed,
-          effort,
-          elapsedMinutes,
-          exerciseFeedback: completed.map((id) => ({
-            exerciseId: id,
-            difficulty: feedback[id]?.difficulty,
-            notes: feedback[id]?.notes,
-            sets: feedback[id]?.sets.map((s) => ({
-              weightKg: s.weightKg ? Number(s.weightKg) : undefined,
-              reps: s.reps ? Number(s.reps) : undefined,
-              durationSeconds: s.durationSeconds ? Number(s.durationSeconds) : undefined,
-            })),
+  const finish = (completed: string[]) => {
+    const elapsedMinutes = getElapsedMinutes(startedAt);
+    startTransition(() => {
+      finishSession({
+        assignmentId: assignment.assignmentId,
+        routineId: assignment.routineId,
+        totalExercises,
+        completedExerciseIds: completed,
+        effort,
+        elapsedMinutes,
+        exerciseFeedback: completed.map((id) => ({
+          exerciseId: id,
+          difficulty: feedback[id]?.difficulty,
+          notes: feedback[id]?.notes,
+          sets: feedback[id]?.sets.map((s) => ({
+            weightKg: s.weightKg ? Number(s.weightKg) : undefined,
+            reps: s.reps ? Number(s.reps) : undefined,
+            durationSeconds: s.durationSeconds ? Number(s.durationSeconds) : undefined,
           })),
-        });
+        })),
       });
-    },
-    [assignment, effort, startedAt, feedback, dayExercises.length]
-  );
+    });
+  };
 
   const handleConfirmFeedback = (data: ExerciseFeedback) => {
     const exerciseId = exercise.exerciseId;

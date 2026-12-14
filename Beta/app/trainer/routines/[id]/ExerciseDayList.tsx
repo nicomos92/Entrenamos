@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { reorderExercises } from "@/app/trainer/routines/actions";
 import { ExerciseItem } from "@/app/trainer/routines/[id]/ExerciseItem";
 import type { RoutineExerciseData } from "@/app/trainer/routines/[id]/EditExerciseForm";
@@ -30,19 +30,16 @@ export function ExerciseDayList({
   exercises: ExerciseOption[];
   days: number;
 }) {
-  const [order, setOrder] = useState<DayItem[]>(items);
+  const [optimisticOrder, setOptimisticOrder] = useState<{ source: DayItem[]; items: DayItem[] } | null>(null);
+  const order = optimisticOrder?.source === items ? optimisticOrder.items : items;
   const [, startTransition] = useTransition();
-
-  useEffect(() => {
-    setOrder(items);
-  }, [items]);
 
   const move = (index: number, dir: -1 | 1) => {
     const target = index + dir;
     if (target < 0 || target >= order.length) return;
     const next = [...order];
     [next[index], next[target]] = [next[target], next[index]];
-    setOrder(next);
+    setOptimisticOrder({ source: items, items: next });
     startTransition(() => {
       reorderExercises(routineId, dayNumber, next.map((it) => it.id));
     });

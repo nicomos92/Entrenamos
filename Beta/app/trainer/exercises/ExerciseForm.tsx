@@ -7,25 +7,8 @@ import { emptyFormState } from "@/lib/types/form";
 
 type MediaMode = "url" | "file";
 
-interface ExerciseFormProps {
-  action: (state: FormState, formData: FormData) => Promise<FormState>;
-  submitLabel: string;
-  defaultValues?: {
-    name: string;
-    description: string;
-    focus: string;
-    rm: string;
-    image_url: string;
-    video_url: string;
-  };
-}
-
-export function ExerciseForm({ action, submitLabel, defaultValues }: ExerciseFormProps) {
-  const [state, formAction, pending] = useActionState(action, emptyFormState);
-  const [imageMode, setImageMode] = useState<MediaMode>(defaultValues?.image_url ? "url" : "file");
-  const [videoMode, setVideoMode] = useState<MediaMode>(defaultValues?.video_url ? "url" : "file");
-
-  const Toggle = ({ mode, onChange }: { mode: MediaMode; onChange: (m: MediaMode) => void }) => (
+function Toggle({ mode, onChange }: { mode: MediaMode; onChange: (m: MediaMode) => void }) {
+  return (
     <div className="flex rounded-2xl bg-white/40 p-1">
       <button
         className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
@@ -49,6 +32,25 @@ export function ExerciseForm({ action, submitLabel, defaultValues }: ExerciseFor
       </button>
     </div>
   );
+}
+
+interface ExerciseFormProps {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  submitLabel: string;
+  defaultValues?: {
+    name: string;
+    description: string;
+    focus: string;
+    rm: string;
+    image_url: string;
+    video_url: string;
+  };
+}
+
+export function ExerciseForm({ action, submitLabel, defaultValues }: ExerciseFormProps) {
+  const [state, formAction, pending] = useActionState(action, emptyFormState);
+  const [imageMode, setImageMode] = useState<MediaMode>(defaultValues?.image_url ? "url" : "file");
+  const [videoMode, setVideoMode] = useState<MediaMode>(defaultValues?.video_url ? "url" : "file");
 
   return (
     <form action={formAction} className="space-y-4">

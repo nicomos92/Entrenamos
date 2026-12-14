@@ -37,8 +37,9 @@ export function NotificationBell({ userId }: { userId: string }) {
   }, [supabase, userId]);
 
   useEffect(() => {
-    fetchNotifications();
-
+    const initialFetch = window.setTimeout(() => {
+      void fetchNotifications();
+    }, 0);
     const channel = supabase
       .channel("notifications")
       .on(
@@ -56,6 +57,7 @@ export function NotificationBell({ userId }: { userId: string }) {
       .subscribe();
 
     return () => {
+      window.clearTimeout(initialFetch);
       supabase.removeChannel(channel);
     };
   }, [supabase, userId, fetchNotifications]);
