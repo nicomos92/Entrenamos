@@ -4,10 +4,15 @@
 
 -- 0. Limpieza previa de student_schedules (tabla nueva, nadie la usa aún)
 set lock_timeout to '2s';
-drop policy if exists "student_schedules_select_own_or_trainer" on public.student_schedules;
-drop policy if exists "student_schedules_insert_trainer" on public.student_schedules;
-drop policy if exists "student_schedules_update_trainer" on public.student_schedules;
-drop policy if exists "student_schedules_delete_trainer" on public.student_schedules;
+do $$
+begin
+  if to_regclass('public.student_schedules') is not null then
+    execute 'drop policy if exists "student_schedules_select_own_or_trainer" on public.student_schedules';
+    execute 'drop policy if exists "student_schedules_insert_trainer" on public.student_schedules';
+    execute 'drop policy if exists "student_schedules_update_trainer" on public.student_schedules';
+    execute 'drop policy if exists "student_schedules_delete_trainer" on public.student_schedules';
+  end if;
+end $$;
 drop table if exists public.student_schedules;
 
 -- 1. Nuevas columnas en students (usa IF NOT EXISTS para evitar locks exclusivos innecesarios)
