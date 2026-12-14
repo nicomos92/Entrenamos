@@ -145,6 +145,39 @@ describe("public routine PDF contract", () => {
     expect(served?.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   });
 
+  it("projects routine-only text exercises without set prescriptions", async () => {
+    const fake = seedWorld();
+    fake.tables.routine_exercises.push({
+      id: "44444444-4444-4444-8444-444444444445",
+      routine_id: ROUTINE_ID,
+      exercise_id: null,
+      custom_name: "Respiración diafragmática",
+      description: "Acostate y expandí el abdomen al inhalar.",
+      order_index: 1,
+      sets: 0,
+      reps: null,
+      time: null,
+      rest: 0,
+      intensity_pct: null,
+      day_number: 1,
+      exercises: null,
+    });
+    useFake(fake);
+
+    const snapshot = await buildPublicRoutineSnapshot(ROUTINE_ID, TRAINER_ID);
+    const customExercise = snapshot.exercises.find((exercise) => exercise.name === "Respiración diafragmática");
+
+    expect(customExercise).toMatchObject({
+      description: "Acostate y expandí el abdomen al inhalar.",
+      sets: 0,
+      reps: null,
+      time: null,
+      restSeconds: 0,
+      intensityPercent: null,
+      setsDetail: [],
+    });
+  });
+
   it("keeps the published snapshot and PDF frozen after the source routine changes", async () => {
     const fake = useFake(seedWorld());
     const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
@@ -281,6 +314,7 @@ describe("public routine PDF contract", () => {
     ]);
     expect(Object.keys(snapshot.exercises[0]).sort()).toEqual([
       "dayNumber",
+      "description",
       "intensityPercent",
       "name",
       "orderIndex",

@@ -33,6 +33,7 @@ export interface PublicRoutineExercise {
   dayNumber: number;
   orderIndex: number;
   name: string;
+  description?: string | null;
   sets: number;
   reps: number | null;
   time: string | null;

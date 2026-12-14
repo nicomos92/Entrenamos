@@ -14,8 +14,9 @@ export interface AssignedSetConfig {
 
 export interface AssignedExercise {
   id: string;
-  exerciseId: string;
+  exerciseId: string | null;
   name: string;
+  description: string | null;
   focus: string;
   sets: number;
   reps: number | null;
@@ -66,7 +67,7 @@ export async function getActiveAssignment(supabase: Client, studentId: string): 
 
   const { data: routineExercises } = await supabase
     .from("routine_exercises")
-    .select("id, exercise_id, sets, reps, time, rest, order_index, intensity_pct, day_number, exercises(name, focus, image_url, video_url)")
+    .select("id, exercise_id, custom_name, description, sets, reps, time, rest, order_index, intensity_pct, day_number, exercises(name, focus, image_url, video_url)")
     .eq("routine_id", assignment.routine_id)
     .order("day_number", { ascending: true })
     .order("order_index", { ascending: true });
@@ -109,7 +110,8 @@ export async function getActiveAssignment(supabase: Client, studentId: string): 
       return {
         id: re.id,
         exerciseId: re.exercise_id,
-        name: ex?.name ?? "Ejercicio",
+        name: re.custom_name ?? ex?.name ?? "Ejercicio",
+        description: re.description,
         focus: ex?.focus ?? "",
         sets: re.sets,
         reps: re.reps,

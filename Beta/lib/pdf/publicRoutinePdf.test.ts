@@ -84,6 +84,27 @@ describe("public routine PDF", () => {
     expectValidPdf(bytes);
   });
 
+  it("renders a routine-only instructional exercise without prescription metrics", async () => {
+    const bytes = await generatePublicRoutinePdf(
+      snapshot({
+        exercises: [{
+          dayNumber: 1,
+          orderIndex: 0,
+          name: "Respiración diafragmática",
+          description: "Acostate boca arriba y expandí el abdomen al inhalar.",
+          sets: 0,
+          reps: null,
+          time: null,
+          restSeconds: 0,
+          intensityPercent: null,
+          setsDetail: [],
+        }],
+      }),
+    );
+
+    expectValidPdf(bytes);
+  });
+
   it("renders dataset combinations of reps, time, weight and intensity without failing", async () => {
     const bytes = await generatePublicRoutinePdf(
       snapshot({

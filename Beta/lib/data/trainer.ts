@@ -137,7 +137,10 @@ export interface RoutineWithExercises {
   start_weekday: number;
   exercises: {
     id: string;
-    exercise_id: string;
+    exercise_id: string | null;
+    custom_name: string | null;
+    description: string | null;
+    isCustom: boolean;
     name: string;
     sets: number;
     reps: number | null;
@@ -161,7 +164,7 @@ export async function getRoutines(supabase: Client, trainerId: string): Promise<
 
   const { data: routineExercises } = await supabase
     .from("routine_exercises")
-    .select("id, routine_id, exercise_id, sets, reps, time, rest, order_index, intensity_pct, day_number, exercises(name)")
+    .select("id, routine_id, exercise_id, custom_name, description, sets, reps, time, rest, order_index, intensity_pct, day_number, exercises(name)")
     .in(
       "routine_id",
       routines.map((r) => r.id)
@@ -199,7 +202,10 @@ export async function getRoutines(supabase: Client, trainerId: string): Promise<
       .map((re) => ({
         id: re.id,
         exercise_id: re.exercise_id,
-        name: (re.exercises as unknown as { name: string } | null)?.name ?? "Ejercicio",
+        custom_name: re.custom_name,
+        description: re.description,
+        isCustom: re.exercise_id === null,
+        name: re.custom_name ?? (re.exercises as unknown as { name: string } | null)?.name ?? "Ejercicio",
         sets: re.sets,
         reps: re.reps,
         time: re.time,

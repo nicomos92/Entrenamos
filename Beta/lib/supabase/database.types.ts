@@ -295,7 +295,9 @@ export interface Database {
         Row: {
           id: string;
           routine_id: string;
-          exercise_id: string;
+          exercise_id: string | null;
+          custom_name: string | null;
+          description: string | null;
           order_index: number;
           sets: number;
           reps: number | null;
@@ -308,7 +310,9 @@ export interface Database {
         Insert: {
           id?: string;
           routine_id: string;
-          exercise_id: string;
+          exercise_id?: string | null;
+          custom_name?: string | null;
+          description?: string | null;
           order_index?: number;
           sets?: number;
           reps?: number | null;
@@ -319,7 +323,9 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<{
-          exercise_id: string;
+          exercise_id: string | null;
+          custom_name: string | null;
+          description: string | null;
           order_index: number;
           sets: number;
           reps: number | null;
@@ -484,7 +490,9 @@ export interface Database {
         Row: {
           id: string;
           session_id: string;
-          exercise_id: string;
+          exercise_id: string | null;
+          routine_exercise_id: string | null;
+          custom_name: string | null;
           completed: boolean;
           difficulty: number | null;
           notes: string | null;
@@ -493,13 +501,18 @@ export interface Database {
         Insert: {
           id?: string;
           session_id: string;
-          exercise_id: string;
+          exercise_id?: string | null;
+          routine_exercise_id?: string | null;
+          custom_name?: string | null;
           completed?: boolean;
           difficulty?: number | null;
           notes?: string | null;
           created_at?: string;
         };
         Update: Partial<{
+          exercise_id: string | null;
+          routine_exercise_id: string | null;
+          custom_name: string | null;
           completed: boolean;
           difficulty: number | null;
           notes: string | null;
@@ -517,6 +530,13 @@ export interface Database {
             columns: ["exercise_id"];
             isOneToOne: false;
             referencedRelation: "exercises";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_exercises_routine_exercise_id_fkey";
+            columns: ["routine_exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "routine_exercises";
             referencedColumns: ["id"];
           },
         ];

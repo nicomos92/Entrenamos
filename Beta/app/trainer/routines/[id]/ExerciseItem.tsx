@@ -36,6 +36,7 @@ export function ExerciseItem({
   const [editing, setEditing] = useState(false);
 
   const formatSets = () => {
+    if (!re.exerciseId) return "Texto libre";
     if (re.setsConfig.length > 0) {
       return re.setsConfig
         .map((s) => {
@@ -67,10 +68,11 @@ export function ExerciseItem({
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/30 px-4 py-3 text-sm">
       <div>
         <p className="font-bold">{re.name}</p>
-        <p className="text-xs text-text-muted">
+        {!re.exerciseId && re.description && <p className="mt-1 max-w-prose whitespace-pre-wrap text-xs text-text-muted">{re.description}</p>}
+        {re.exerciseId && <p className="text-xs text-text-muted">
           {formatSets()} · descanso {formatDuration(re.rest)}
           {re.intensityPct != null && ` · ${re.intensityPct}%`}
-        </p>
+        </p>}
         {re.rm && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-text-muted">
             <Dumbbell size={10} strokeWidth={2.5} />

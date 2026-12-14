@@ -214,14 +214,17 @@ export async function deleteRoutine(routineId: string) {
 }
 
 export async function addExerciseToRoutine(routineId: string, formData: FormData) {
+  const entryType = String(formData.get("entry_type") ?? "catalog");
   const exerciseId = String(formData.get("exercise_id") ?? "");
+  const customName = String(formData.get("custom_name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
   const sets = Number(formData.get("sets") ?? 3);
   const timeRaw = String(formData.get("time") ?? "").trim();
   const rest = Number(formData.get("rest") ?? 60);
   const intensityRaw = String(formData.get("intensity_pct") ?? "").trim();
   const dayNumber = Math.max(1, Number(formData.get("day_number") ?? 1) || 1);
 
-  if (!exerciseId) return;
+  if (entryType === "custom" ? (!customName || !description) : !exerciseId) return;
 
   const supabase = await createClient();
 
@@ -240,12 +243,14 @@ export async function addExerciseToRoutine(routineId: string, formData: FormData
     .from("routine_exercises")
     .insert({
       routine_id: routineId,
-      exercise_id: exerciseId,
+      exercise_id: entryType === "custom" ? null : exerciseId,
+      custom_name: entryType === "custom" ? customName : null,
+      description: entryType === "custom" ? description : null,
       order_index: nextOrderIndex,
-      sets: Number.isFinite(sets) && sets > 0 ? sets : 3,
-      time: timeRaw || null,
-      rest: Number.isFinite(rest) && rest >= 0 ? rest : 60,
-      intensity_pct: intensityRaw ? Math.max(1, Math.min(100, Number(intensityRaw))) : null,
+      sets: entryType === "custom" ? 0 : Number.isFinite(sets) && sets > 0 ? sets : 3,
+      time: entryType === "custom" ? null : timeRaw || null,
+      rest: entryType === "custom" ? 0 : Number.isFinite(rest) && rest >= 0 ? rest : 60,
+      intensity_pct: entryType === "custom" ? null : intensityRaw ? Math.max(1, Math.min(100, Number(intensityRaw))) : null,
       day_number: dayNumber,
     })
     .select("id")
@@ -256,7 +261,7 @@ export async function addExerciseToRoutine(routineId: string, formData: FormData
     return;
   }
 
-  const setRows = parseSetRows(inserted.id, formData, Math.max(1, sets));
+  const setRows = entryType === "custom" ? [] : parseSetRows(inserted.id, formData, Math.max(1, sets));
   if (setRows.length > 0) {
     await supabase.from("routine_exercise_sets").insert(setRows);
   }
@@ -266,25 +271,30 @@ export async function addExerciseToRoutine(routineId: string, formData: FormData
 
 export async function updateExerciseInRoutine(routineId: string, formData: FormData) {
   const routineExerciseId = String(formData.get("routine_exercise_id") ?? "");
+  const entryType = String(formData.get("entry_type") ?? "catalog");
   const exerciseId = String(formData.get("exercise_id") ?? "");
+  const customName = String(formData.get("custom_name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
   const sets = Number(formData.get("sets") ?? 3);
   const timeRaw = String(formData.get("time") ?? "").trim();
   const rest = Number(formData.get("rest") ?? 60);
   const intensityRaw = String(formData.get("intensity_pct") ?? "").trim();
   const dayNumber = Math.max(1, Number(formData.get("day_number") ?? 1) || 1);
 
-  if (!routineExerciseId || !exerciseId) return;
+  if (!routineExerciseId || (entryType === "custom" ? (!customName || !description) : !exerciseId)) return;
 
   const supabase = await createClient();
 
   const { error } = await supabase
     .from("routine_exercises")
     .update({
-      exercise_id: exerciseId,
-      sets: Number.isFinite(sets) && sets > 0 ? sets : 3,
-      time: timeRaw || null,
-      rest: Number.isFinite(rest) && rest >= 0 ? rest : 60,
-      intensity_pct: intensityRaw ? Math.max(1, Math.min(100, Number(intensityRaw))) : null,
+      exercise_id: entryType === "custom" ? null : exerciseId,
+      custom_name: entryType === "custom" ? customName : null,
+      description: entryType === "custom" ? description : null,
+      sets: entryType === "custom" ? 0 : Number.isFinite(sets) && sets > 0 ? sets : 3,
+      time: entryType === "custom" ? null : timeRaw || null,
+      rest: entryType === "custom" ? 0 : Number.isFinite(rest) && rest >= 0 ? rest : 60,
+      intensity_pct: entryType === "custom" ? null : intensityRaw ? Math.max(1, Math.min(100, Number(intensityRaw))) : null,
       day_number: dayNumber,
     })
     .eq("id", routineExerciseId)
@@ -297,7 +307,7 @@ export async function updateExerciseInRoutine(routineId: string, formData: FormD
 
   await supabase.from("routine_exercise_sets").delete().eq("routine_exercise_id", routineExerciseId);
 
-  const setRows = parseSetRows(routineExerciseId, formData, Math.max(1, sets));
+  const setRows = entryType === "custom" ? [] : parseSetRows(routineExerciseId, formData, Math.max(1, sets));
   if (setRows.length > 0) {
     await supabase.from("routine_exercise_sets").insert(setRows);
   }
@@ -343,7 +353,7 @@ export async function duplicateRoutine(routineId: string) {
 
   const { data: exercises } = await supabase
     .from("routine_exercises")
-    .select("id, exercise_id, order_index, sets, reps, time, rest, intensity_pct, day_number")
+    .select("id, exercise_id, custom_name, description, order_index, sets, reps, time, rest, intensity_pct, day_number")
     .eq("routine_id", routineId)
     .order("order_index", { ascending: true });
 
@@ -372,6 +382,8 @@ export async function duplicateRoutine(routineId: string) {
       .insert({
         routine_id: copy.id,
         exercise_id: ex.exercise_id,
+        custom_name: ex.custom_name,
+        description: ex.description,
         order_index: ex.order_index,
         sets: ex.sets,
         reps: ex.reps,

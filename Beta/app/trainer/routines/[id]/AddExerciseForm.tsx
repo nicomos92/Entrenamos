@@ -27,6 +27,7 @@ export function AddExerciseForm({
 }) {
   const boundAction = addExerciseToRoutine.bind(null, routineId);
   const [selectedExerciseId, setSelectedExerciseId] = useState("");
+  const [mode, setMode] = useState<"catalog" | "custom">("catalog");
   const [intensityPct, setIntensityPct] = useState("");
   const [rows, setRows] = useState<SetEditorRow[]>(emptyRows(3));
 
@@ -43,6 +44,12 @@ export function AddExerciseForm({
 
   return (
     <form action={boundAction} className="space-y-4">
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white/40 p-1">
+        <button className={`rounded-xl px-3 py-2 text-sm font-bold ${mode === "catalog" ? "bg-primary text-white" : "text-text-muted"}`} onClick={() => setMode("catalog")} type="button">De la biblioteca</button>
+        <button className={`rounded-xl px-3 py-2 text-sm font-bold ${mode === "custom" ? "bg-primary text-white" : "text-text-muted"}`} onClick={() => setMode("custom")} type="button">Texto libre</button>
+      </div>
+      <input name="entry_type" type="hidden" value={mode} />
+      {mode === "catalog" ? (
       <select
         className="field-input rounded-3xl"
         name="exercise_id"
@@ -60,8 +67,14 @@ export function AddExerciseForm({
           </option>
         ))}
       </select>
+      ) : (
+        <div className="space-y-3">
+          <input className="field-input rounded-3xl" maxLength={120} name="custom_name" placeholder="Nombre del ejercicio" required />
+          <textarea className="field-input min-h-28 rounded-3xl" maxLength={2000} name="description" placeholder="Explicá cómo realizarlo" required />
+        </div>
+      )}
 
-      {selectedExercise?.rm && (
+      {mode === "catalog" && selectedExercise?.rm && (
         <p className="flex items-center gap-2 text-xs font-bold text-primary">
           <Dumbbell size={12} strokeWidth={2.5} />
           RM: {selectedExercise.rm} reps al 100%
@@ -82,12 +95,12 @@ export function AddExerciseForm({
       )}
       {days === 1 && <input name="day_number" type="hidden" value="1" />}
 
-      <div className="grid grid-cols-2 gap-3">
+      {mode === "catalog" && <div className="grid grid-cols-2 gap-3">
         <input className="field-input rounded-3xl" name="rest" placeholder="Descanso (seg)" type="number" min={0} defaultValue={60} />
         <input className="field-input rounded-3xl" name="time" placeholder="Tiempo (ej: 45s)" type="text" />
-      </div>
+      </div>}
 
-      {selectedExercise?.rm && (
+      {mode === "catalog" && selectedExercise?.rm && (
         <div>
           <label className="mb-1 block text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
             <Calculator size={12} strokeWidth={2.5} className="mr-1 inline" />
@@ -111,9 +124,9 @@ export function AddExerciseForm({
         </div>
       )}
 
-      <div>
+      {mode === "catalog" && <div>
         <ExerciseSetsEditor rows={rows} onRowsChange={setRows} />
-      </div>
+      </div>}
 
       <button className="secondary-button w-full" type="submit">
         <PlusCircle size={16} strokeWidth={2.5} />

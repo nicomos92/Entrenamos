@@ -232,11 +232,13 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
         assignmentId: assignment.assignmentId,
         routineId: assignment.routineId,
         totalExercises,
-        completedExerciseIds: completed,
+        completedExercises: assignment.exercises
+          .filter((item) => completed.includes(item.id))
+          .map((item) => ({ routineExerciseId: item.id })),
         effort,
         elapsedMinutes,
         exerciseFeedback: completed.map((id) => ({
-          exerciseId: id,
+          routineExerciseId: id,
           difficulty: feedback[id]?.difficulty,
           notes: feedback[id]?.notes,
           sets: feedback[id]?.sets.map((s) => ({
@@ -250,12 +252,12 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
   };
 
   const handleConfirmFeedback = (data: ExerciseFeedback) => {
-    const exerciseId = exercise.exerciseId;
-    setFeedback((prev) => ({ ...prev, [exerciseId]: data }));
+    const routineExerciseId = exercise.id;
+    setFeedback((prev) => ({ ...prev, [routineExerciseId]: data }));
     setShowFeedback(false);
     setCompletedIds((ids) => {
-      if (ids.includes(exerciseId)) return ids;
-      const newIds = [...ids, exerciseId];
+      if (ids.includes(routineExerciseId)) return ids;
+      const newIds = [...ids, routineExerciseId];
       if (activeIndex < dayExercises.length - 1) {
         setShowRest(true);
       }
@@ -266,8 +268,8 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
   const handleSkipFeedback = () => {
     setShowFeedback(false);
     setCompletedIds((ids) => {
-      if (ids.includes(exercise.exerciseId)) return ids;
-      const newIds = [...ids, exercise.exerciseId];
+      if (ids.includes(exercise.id)) return ids;
+      const newIds = [...ids, exercise.id];
       if (activeIndex < dayExercises.length - 1) {
         setShowRest(true);
       }
@@ -276,11 +278,15 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
   };
 
   const toggleComplete = () => {
-    if (completedIds.includes(exercise.exerciseId)) return;
-    const existing = feedback[exercise.exerciseId];
+    if (completedIds.includes(exercise.id)) return;
+    if (!exercise.exerciseId) {
+      setCompletedIds((ids) => ids.includes(exercise.id) ? ids : [...ids, exercise.id]);
+      return;
+    }
+    const existing = feedback[exercise.id];
     if (existing) {
       setShowRest(true);
-      setCompletedIds((ids) => [...ids, exercise.exerciseId]);
+      setCompletedIds((ids) => [...ids, exercise.id]);
     } else {
       setShowFeedback(true);
     }
@@ -338,7 +344,8 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
     );
   }
 
-  const isCompleted = completedIds.includes(exercise?.exerciseId);
+  const isCustomExercise = exercise.exerciseId === null;
+  const isCompleted = completedIds.includes(exercise.id);
 
   const exerciseSetsLabel = (() => {
     if (exercise.setsConfig.length > 0) {
@@ -433,7 +440,9 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
               </div>
             </div>
 
-            {(exercise.imageUrl || exercise.videoUrl) && (
+            {isCustomExercise ? (
+              <p className="whitespace-pre-wrap px-5 py-4 text-sm leading-relaxed text-text-muted">{exercise.description}</p>
+            ) : (exercise.imageUrl || exercise.videoUrl) && (
               <div className="flex gap-2 px-5 pt-3">
                 {exercise.imageUrl && (
                   <a
@@ -460,12 +469,12 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 p-5">
+            {!isCustomExercise && <div className="grid grid-cols-2 gap-3 p-5">
               <Metric icon={<Repeat size={16} strokeWidth={2.25} />} label="Series" value={`${exercise.sets}`} />
               <Metric icon={<Timer size={16} strokeWidth={2.25} />} label="Descanso" value={formatDuration(exercise.rest)} />
-            </div>
+            </div>}
 
-            <div className="px-5 pb-3">
+            {!isCustomExercise && <div className="px-5 pb-3">
               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
                 <Dumbbell size={11} strokeWidth={2.5} />
                 Series planificadas
@@ -474,22 +483,22 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
               {exercise.intensityPct != null && (
                 <p className="text-xs text-text-muted">Intensidad: {exercise.intensityPct}%</p>
               )}
-            </div>
+            </div>}
 
-            {isCompleted && feedback[exercise.exerciseId] && (
+            {!isCustomExercise && isCompleted && feedback[exercise.id] && (
               <div className="border-t border-white/20 px-5 py-3">
                 <div className="flex items-center gap-3 text-sm">
                   <span className="flex items-center gap-1 text-text-muted">
                     <Star size={12} strokeWidth={2.5} />
-                    Dificultad: {feedback[exercise.exerciseId].difficulty}/5
+                    Dificultad: {feedback[exercise.id].difficulty}/5
                   </span>
-                  {feedback[exercise.exerciseId].notes && (
-                    <span className="text-text-muted">· {feedback[exercise.exerciseId].notes}</span>
+                  {feedback[exercise.id].notes && (
+                    <span className="text-text-muted">· {feedback[exercise.id].notes}</span>
                   )}
                 </div>
-                {feedback[exercise.exerciseId].sets.some((s) => s.weightKg || s.reps || s.durationSeconds) && (
+                {feedback[exercise.id].sets.some((s) => s.weightKg || s.reps || s.durationSeconds) && (
                   <div className="mt-2 flex gap-4 text-xs text-text-muted">
-                    {feedback[exercise.exerciseId].sets.map((s, i) => {
+                    {feedback[exercise.id].sets.map((s, i) => {
                       const unit = plannedSetConfigs[i]?.unit ?? "reps";
                       return (
                         <span key={i}>
@@ -506,7 +515,7 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
             )}
           </article>
 
-          <div>
+          {!isCustomExercise && <div>
             <p className="mb-3 flex items-center justify-center gap-2 text-center text-sm font-bold uppercase tracking-[0.28em] text-text-muted">
               <Gauge size={14} strokeWidth={2.5} />
               Nivel de esfuerzo (RPE)
@@ -527,7 +536,7 @@ export function WorkoutClient({ assignment, todayDay }: { assignment: AssignedRo
               <span>Fácil</span>
               <span>Al límite</span>
             </div>
-          </div>
+          </div>}
 
           <button
             className={`premium-button w-full ${isCompleted ? "opacity-60" : ""}`}

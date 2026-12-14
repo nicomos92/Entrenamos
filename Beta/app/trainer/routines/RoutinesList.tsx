@@ -7,6 +7,8 @@ import { SearchList } from "@/app/components/shared/SearchList";
 interface ExerciseView {
   id: string;
   name: string;
+  description: string | null;
+  isCustom: boolean;
   sets: number;
   reps: number | null;
   time: string | null;
@@ -71,7 +73,7 @@ export function RoutinesList({ routines }: { routines: RoutineView[] }) {
                 <div className="flex justify-between rounded-2xl bg-white/30 px-4 py-3 text-sm" key={exercise.id}>
                   <span className="font-bold">{exercise.name}</span>
                   <span className="text-text-muted">
-                    {exercise.sets} x {exercise.reps ?? exercise.time ?? "-"}
+                    {exercise.isCustom ? "Texto libre" : `${exercise.sets} x ${exercise.reps ?? exercise.time ?? "-"}`}
                   </span>
                 </div>
               ))

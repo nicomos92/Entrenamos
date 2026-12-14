@@ -196,13 +196,20 @@ function drawDayHeading(document: PDFDocument, dayNumber: number): void {
 
 function drawExercise(document: PDFDocument, exercise: PublicRoutineExercise): void {
   const lineHeight = 16;
+  const instructional = Boolean(exercise.description);
+  const descriptionLines = instructional ? Math.max(1, Math.ceil((exercise.description?.length ?? 0) / 90)) : 0;
   const detailLines = exercise.setsDetail.length || exercise.sets;
-  const blockHeight = 34 + detailLines * lineHeight;
+  const blockHeight = instructional ? 48 + descriptionLines * 13 : 34 + detailLines * lineHeight;
   ensureSpace(document, blockHeight);
 
   const startY = document.y;
   document.lineWidth(1).roundedRect(PAGE_MARGIN, startY, CONTENT_WIDTH, blockHeight, 8).strokeColor(BORDER_COLOR).stroke();
   document.fillColor(BODY_COLOR).fontSize(12).text(exercise.name, PAGE_MARGIN + 14, startY + 12, { width: 340 });
+  if (instructional) {
+    document.fillColor(MUTED_COLOR).fontSize(9).text(exercise.description ?? "", PAGE_MARGIN + 14, startY + 31, { width: 460 });
+    document.y = startY + blockHeight + 12;
+    return;
+  }
   document.fillColor(MUTED_COLOR).fontSize(9).text(formatExerciseSummary(exercise), PAGE_MARGIN + 14, startY + 28, { width: 460 });
   exercise.setsDetail.forEach((set, index) => {
     document.fillColor(BODY_COLOR).fontSize(9).text(formatSet(set, index), PAGE_MARGIN + 24, startY + 48 + index * lineHeight, { width: 450 });

@@ -261,7 +261,7 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
 
   const { data: exercises, error: exercisesError } = await client
     .from("routine_exercises")
-    .select("id, exercise_id, order_index, sets, reps, time, rest, intensity_pct, day_number, exercises(name)")
+    .select("id, exercise_id, custom_name, description, order_index, sets, reps, time, rest, intensity_pct, day_number, exercises(name)")
     .eq("routine_id", routineId)
     .order("day_number", { ascending: true })
     .order("order_index", { ascending: true });
@@ -296,13 +296,14 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
     exercises: (exercises ?? []).map((exercise) => ({
       dayNumber: exercise.day_number,
       orderIndex: exercise.order_index,
-      name: (exercise.exercises as unknown as { name: string } | null)?.name ?? "Ejercicio",
-      sets: exercise.sets,
+      name: exercise.custom_name ?? (exercise.exercises as unknown as { name: string } | null)?.name ?? "Ejercicio",
+      description: exercise.description,
+      sets: exercise.exercise_id === null ? 0 : exercise.sets,
       reps: exercise.reps,
       time: exercise.time,
-      restSeconds: exercise.rest,
-      intensityPercent: exercise.intensity_pct,
-      setsDetail: (sets ?? []).filter((set) => set.routine_exercise_id === exercise.id).map((set) => ({
+      restSeconds: exercise.exercise_id === null ? 0 : exercise.rest,
+      intensityPercent: exercise.exercise_id === null ? null : exercise.intensity_pct,
+      setsDetail: exercise.exercise_id === null ? [] : (sets ?? []).filter((set) => set.routine_exercise_id === exercise.id).map((set) => ({
         setNumber: set.set_number,
         reps: set.reps,
         weightKg: set.weight_kg,

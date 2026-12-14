@@ -30,7 +30,7 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
   const [{ data: routineExercises }, exercises] = await Promise.all([
     supabase
       .from("routine_exercises")
-      .select("id, exercise_id, sets, reps, time, rest, order_index, intensity_pct, day_number, exercises(id, name, focus, rm)")
+      .select("id, exercise_id, custom_name, description, sets, reps, time, rest, order_index, intensity_pct, day_number, exercises(id, name, focus, rm)")
       .eq("routine_id", id)
       .order("day_number", { ascending: true })
       .order("order_index", { ascending: true }),
@@ -201,7 +201,9 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
                         return {
                           id: re.id,
                           exerciseId: re.exercise_id,
-                          name: ex?.name ?? "Ejercicio",
+                          customName: re.custom_name,
+                          description: re.description,
+                          name: re.custom_name ?? ex?.name ?? "Ejercicio",
                           rm: ex?.rm ?? null,
                           sets: re.sets,
                           reps: re.reps,
