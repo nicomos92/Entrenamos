@@ -1,4 +1,4 @@
-declare module "pdfkit" {
+declare module "pdfkit/js/pdfkit.standalone.js" {
   type PDFValue = string | number | boolean | Date;
 
   interface PDFDocumentOptions {

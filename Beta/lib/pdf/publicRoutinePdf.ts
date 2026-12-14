@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import PDFDocument from "pdfkit";
+import PDFDocument from "pdfkit/js/pdfkit.standalone.js";
 
 import type {
   PublicRoutineExercise,
@@ -84,7 +84,7 @@ export function generatePublicRoutinePdf(
   });
 }
 
-function resolveUnicodeFont(): string {
+function resolveUnicodeFont(): Buffer {
   const nextEntry = require.resolve("next");
   const bundledFont = path.resolve(
     path.dirname(nextEntry),
@@ -95,7 +95,7 @@ function resolveUnicodeFont(): string {
     throw new Error("No se encontró la fuente Unicode incluida con Next.js.");
   }
 
-  return bundledFont;
+  return fs.readFileSync(bundledFont);
 }
 
 function drawHeader(
@@ -132,7 +132,14 @@ function drawTrainerLogo(
 ): void {
   if (logo) {
     try {
-      document.image(logo, x, y, { fit: [LOGO_BOX, LOGO_BOX], align: "center", valign: "center" });
+      const mimeType = logo[0] === 0xff && logo[1] === 0xd8
+        ? "image/jpeg"
+        : logo[0] === 0x89 && logo.toString("ascii", 1, 4) === "PNG"
+          ? "image/png"
+          : null;
+      if (!mimeType) throw new Error("Unsupported logo image format.");
+      const dataUrl = `data:${mimeType};base64,${logo.toString("base64")}`;
+      document.image(dataUrl, x, y, { fit: [LOGO_BOX, LOGO_BOX], align: "center", valign: "center" });
       return;
     } catch {
       // Corrupt or unsupported image bytes must never break a publication.
