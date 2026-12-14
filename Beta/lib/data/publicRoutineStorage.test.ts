@@ -16,6 +16,7 @@ import {
   downloadActivePublicRoutinePdf,
   loadActivePublicRoutineSnapshot,
   revokePublicRoutinePublication,
+  setRoutinePublicLogo,
   storePublicRoutinePdfVersion,
 } from "@/lib/data/publicRoutineStorage";
 
@@ -434,6 +435,28 @@ describe("trainer logo on the public PDF", () => {
     expect(publishedPdf(fake, publication.id).toString("latin1")).not.toContain("/Subtype /Image");
   });
 
+  it("refuses a foreign host even when it speaks https", async () => {
+    const fetchMock = vi.fn(async () => pngResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const fake = useFake(seedWithLogo("https://169.254.169.254/latest/meta-data/iam/security-credentials/"));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(publishedPdf(fake, publication.id).toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
+  it("refuses a same-host URL outside the public logos bucket", async () => {
+    const fetchMock = vi.fn(async () => pngResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const fake = useFake(seedWithLogo(`${SUPABASE_URL}/storage/v1/object/public/private/secret.png`));
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(publishedPdf(fake, publication.id).toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
   it("allows the local Supabase instance over http during development", async () => {
     const localUrl = `http://127.0.0.1:54321/storage/v1/object/public/logos/${TRAINER_ID}/logo.png`;
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
@@ -486,5 +509,111 @@ describe("trainer logo on the public PDF", () => {
     expect(publication.publicToken).toMatch(/^[a-f0-9]{48}$/);
     expect(fake.versions[0].status).toBe("active");
     expect(publishedPdf(fake, publication.id).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+});
+
+describe("per-routine logo", () => {
+  const SUPABASE_URL = "https://project.supabase.co";
+  const PROFILE_LOGO = `${SUPABASE_URL}/storage/v1/object/public/logos/${TRAINER_ID}/logo.png?v=1`;
+  const ROUTINE_LOGO = `${SUPABASE_URL}/storage/v1/object/public/logos/${TRAINER_ID}/routine-${ROUTINE_ID}.png?v=2`;
+
+  function seedWithBothLogos(): FakeSupabase {
+    const fake = seedWorld();
+    fake.tables.profiles[0].logo_url = PROFILE_LOGO;
+    return fake;
+  }
+
+  function publishedPdf(fake: FakeSupabase, publicationId: string): Buffer {
+    return fake.files.get(`${TRAINER_ID}/${publicationId}/v1.pdf`) ?? Buffer.alloc(0);
+  }
+
+  beforeEach(() => {
+    state.client = null;
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE_URL);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to the profile logo when the routine has none", async () => {
+    const fake = useFake(seedWithBothLogos());
+
+    const snapshot = await buildPublicRoutineSnapshot(ROUTINE_ID, TRAINER_ID);
+
+    expect(fake.tables.routines[0].public_logo_url).toBeUndefined();
+    expect(snapshot.trainer.logoUrl).toBe(PROFILE_LOGO);
+  });
+
+  it("prefers the routine logo over the profile one", async () => {
+    const fake = useFake(seedWithBothLogos());
+    fake.tables.routines[0].public_logo_url = ROUTINE_LOGO;
+
+    const snapshot = await buildPublicRoutineSnapshot(ROUTINE_ID, TRAINER_ID);
+
+    expect(snapshot.trainer.logoUrl).toBe(ROUTINE_LOGO);
+  });
+
+  it("fetches the routine logo when publishing, leaving the profile logo untouched", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      expect(url).toBe(ROUTINE_LOGO);
+      return pngResponse();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const fake = useFake(seedWithBothLogos());
+    fake.tables.routines[0].public_logo_url = ROUTINE_LOGO;
+
+    const publication = await createOrReplacePublicRoutinePdf({ routineId: ROUTINE_ID, trainerId: TRAINER_ID });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(publishedPdf(fake, publication.id)).toBeDefined();
+    expect(fake.tables.profiles[0].logo_url).toBe(PROFILE_LOGO);
+  });
+
+  it("stores and clears the routine logo", async () => {
+    const fake = useFake(seedWithBothLogos());
+
+    await setRoutinePublicLogo({ routineId: ROUTINE_ID, trainerId: TRAINER_ID, logoUrl: ROUTINE_LOGO });
+    expect(fake.tables.routines[0].public_logo_url).toBe(ROUTINE_LOGO);
+
+    await setRoutinePublicLogo({ routineId: ROUTINE_ID, trainerId: TRAINER_ID, logoUrl: null });
+    expect(fake.tables.routines[0].public_logo_url).toBeNull();
+  });
+
+  it("rejects a logo that is not hosted by the app", async () => {
+    const fake = useFake(seedWithBothLogos());
+
+    await expect(
+      setRoutinePublicLogo({
+        routineId: ROUTINE_ID,
+        trainerId: TRAINER_ID,
+        logoUrl: "http://169.254.169.254/latest/meta-data/x.png",
+      }),
+    ).rejects.toThrow(/alojado en el almacenamiento/i);
+    await expect(
+      setRoutinePublicLogo({
+        routineId: ROUTINE_ID,
+        trainerId: TRAINER_ID,
+        logoUrl: "https://169.254.169.254/latest/meta-data/x.png",
+      }),
+    ).rejects.toThrow(/alojado en el almacenamiento/i);
+    await expect(
+      setRoutinePublicLogo({
+        routineId: ROUTINE_ID,
+        trainerId: TRAINER_ID,
+        logoUrl: `${SUPABASE_URL}/storage/v1/object/public/private/x.png`,
+      }),
+    ).rejects.toThrow(/alojado en el almacenamiento/i);
+    expect(fake.tables.routines[0].public_logo_url).toBeUndefined();
+  });
+
+  it("rejects a caller who does not own the routine", async () => {
+    const fake = useFake(seedWithBothLogos());
+
+    await expect(
+      setRoutinePublicLogo({ routineId: ROUTINE_ID, trainerId: OTHER_TRAINER_ID, logoUrl: ROUTINE_LOGO }),
+    ).rejects.toThrow(/no pertenece al entrenador/i);
+    expect(fake.tables.routines[0].public_logo_url).toBeUndefined();
   });
 });

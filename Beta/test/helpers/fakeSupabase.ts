@@ -26,7 +26,7 @@ type Filter =
   | { kind: "in"; column: string; values: unknown[] }
   | { kind: "is"; column: string; value: null };
 
-type Operation = "select" | "insert" | "delete";
+type Operation = "select" | "insert" | "update" | "delete";
 
 export interface FakeSupabaseSeed {
   routines?: FakeRow[];
@@ -83,6 +83,12 @@ class FakeQuery implements PromiseLike<FakeResult> {
     return this;
   }
 
+  update(payload: FakeRow): this {
+    this.operation = "update";
+    this.payload = payload;
+    return this;
+  }
+
   delete(): this {
     this.operation = "delete";
     return this;
@@ -132,6 +138,7 @@ class FakeQuery implements PromiseLike<FakeResult> {
     if (this.columns) this.db.recordRead(this.table, this.columns);
 
     if (this.operation === "insert") return this.db.insertRow(this.table, this.payload ?? {}, mode);
+    if (this.operation === "update") return this.db.updateRows(this.table, this.payload ?? {}, this.filters, mode);
     if (this.operation === "delete") return this.db.deleteRows(this.table, this.filters);
 
     const rows = this.db
@@ -315,6 +322,26 @@ export class FakeSupabase {
     rows.push(row);
     if (mode === "list") return { data: null, error: null };
     return { data: row, error: null };
+  }
+
+  updateRows(table: TableName, payload: FakeRow, filters: Filter[], mode: "list" | "single" | "maybe"): FakeResult {
+    const rows = this.rowsOf(table).filter((row) => matches(row, filters));
+    for (const row of rows) Object.assign(row, payload);
+
+    if (mode === "list") return { data: rows, error: null };
+    if (mode === "single") {
+      if (rows.length !== 1) {
+        return { data: null, error: { code: "PGRST116", message: `Expected a single updated row for ${table}, got ${rows.length}` } };
+      }
+      return { data: rows[0], error: null };
+    }
+    if (mode === "maybe") {
+      if (rows.length > 1) {
+        return { data: null, error: { code: "PGRST116", message: `Multiple updated rows for ${table}` } };
+      }
+      return { data: rows[0] ?? null, error: null };
+    }
+    return { data: rows, error: null };
   }
 
   deleteRows(table: TableName, filters: Filter[]): FakeResult {
