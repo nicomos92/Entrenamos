@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import PDFDocument from "pdfkit/js/pdfkit.standalone.js";
 
@@ -15,7 +14,6 @@ const LOGO_BOX = 64;
 const BODY_COLOR = "#243047";
 const MUTED_COLOR = "#64748b";
 const BORDER_COLOR = "#e2e8f0";
-const require = createRequire(path.join(process.cwd(), "package.json"));
 
 /** Brand signature printed at the bottom of every generated page. */
 export const PDF_BRAND_SIGNATURE = "Powered by EntrenaMOS | SIMos";
@@ -85,10 +83,15 @@ export function generatePublicRoutinePdf(
 }
 
 function resolveUnicodeFont(): Buffer {
-  const nextEntry = require.resolve("next");
-  const bundledFont = path.resolve(
-    path.dirname(nextEntry),
-    "../compiled/@vercel/og/Geist-Regular.ttf",
+  const bundledFont = path.join(
+    process.cwd(),
+    "node_modules",
+    "next",
+    "dist",
+    "compiled",
+    "@vercel",
+    "og",
+    "Geist-Regular.ttf",
   );
 
   if (!fs.existsSync(bundledFont)) {
