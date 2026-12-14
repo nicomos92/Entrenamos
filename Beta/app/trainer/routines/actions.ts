@@ -7,6 +7,7 @@ import type { FormState } from "@/lib/types/form";
 import {
   createOrReplacePublicRoutinePdf,
   revokePublicRoutinePublication,
+  setRoutinePublicLogo,
 } from "@/lib/data/publicRoutineStorage";
 
 interface SetRow {
@@ -56,6 +57,20 @@ export async function revokePublicRoutine(routineId: string): Promise<PublicRout
     return { success: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "No se pudo revocar el PDF." };
+  }
+}
+
+export async function setPublicRoutineLogo(
+  routineId: string,
+  logoUrl: string | null,
+): Promise<PublicRoutineActionState> {
+  try {
+    const trainerId = await requireTrainerId();
+    await setRoutinePublicLogo({ routineId, trainerId, logoUrl });
+    revalidatePath(`/trainer/routines/${routineId}`);
+    return { success: true };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "No se pudo guardar el logo." };
   }
 }
 

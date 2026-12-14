@@ -7,18 +7,20 @@ import {
   regeneratePublicRoutinePdf,
   revokePublicRoutine,
 } from "@/app/trainer/routines/actions";
-import { LogoUploader } from "@/app/components/trainer/LogoUploader";
+import { PublicRoutineLogo } from "@/app/trainer/routines/[id]/PublicRoutineLogo";
 
 export function PublicRoutineControls({
   routineId,
   initialToken,
   trainerId,
-  trainerLogoUrl,
+  routineLogoUrl,
+  profileLogoUrl,
 }: {
   routineId: string;
   initialToken: string | null;
   trainerId: string;
-  trainerLogoUrl: string | null;
+  routineLogoUrl: string | null;
+  profileLogoUrl: string | null;
 }) {
   const [token, setToken] = useState(initialToken);
   const [message, setMessage] = useState<string | null>(null);
@@ -80,10 +82,11 @@ export function PublicRoutineControls({
           <ImagePlus size={14} /> Logo del PDF
         </summary>
         <div className="mt-3">
-          <LogoUploader
-            description="Se imprime en el encabezado del PDF público. El logo queda congelado con la publicación, así que después de cambiarlo usá Regenerar PDF."
-            initialLogoUrl={trainerLogoUrl}
-            userId={trainerId}
+          <PublicRoutineLogo
+            profileLogoUrl={profileLogoUrl}
+            routineId={routineId}
+            routineLogoUrl={routineLogoUrl}
+            trainerId={trainerId}
           />
         </div>
       </details>

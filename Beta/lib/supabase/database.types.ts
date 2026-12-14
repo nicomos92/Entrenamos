@@ -162,6 +162,7 @@ export interface Database {
           end_date: string | null;
           days: number;
           start_weekday: number;
+          public_logo_url: string | null;
           created_at: string;
         };
         Insert: {
@@ -175,6 +176,7 @@ export interface Database {
           end_date?: string | null;
           days?: number;
           start_weekday?: number;
+          public_logo_url?: string | null;
           created_at?: string;
         };
         Update: Partial<{
@@ -186,6 +188,7 @@ export interface Database {
           end_date: string | null;
           days: number;
           start_weekday: number;
+          public_logo_url: string | null;
         }>;
         Relationships: [
           {

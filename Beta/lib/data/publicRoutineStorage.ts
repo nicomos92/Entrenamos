@@ -17,21 +17,18 @@ const ALLOWED_LOGO_CONTENT_TYPES = new Set(["image/png", "image/jpeg"]);
 
 /**
  * The logo URL is written by the trainer's browser, so it is treated as
- * untrusted input: only our own Storage host (or a local Supabase) may be
- * fetched, which keeps publication from becoming a server-side request forgery
- * vector.
+ * untrusted input: only our own Supabase Storage public bucket may be fetched,
+ * which keeps publication from becoming a server-side request forgery vector.
  */
 function isAllowedLogoUrl(value: string): boolean {
   try {
     const url = new URL(value);
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const allowedHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-    if (supabaseUrl) allowedHosts.add(new URL(supabaseUrl).host);
+    if (!supabaseUrl) return false;
 
-    if (allowedHosts.has(url.hostname) || allowedHosts.has(url.host)) {
-      return url.protocol === "https:" || url.protocol === "http:";
-    }
-    return url.protocol === "https:";
+    const base = new URL(supabaseUrl);
+    if (url.origin !== base.origin) return false;
+    return url.pathname.startsWith("/storage/v1/object/public/logos/");
   } catch {
     return false;
   }
@@ -256,7 +253,7 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
   await assertRoutineOwnership(client, routineId, trainerId);
 
   const [{ data: routine, error: routineError }, { data: profile, error: profileError }] = await Promise.all([
-    client.from("routines").select("id, name, goal, estimated_minutes, start_date, end_date, days, start_weekday").eq("id", routineId).single(),
+    client.from("routines").select("id, name, goal, estimated_minutes, start_date, end_date, days, start_weekday, public_logo_url").eq("id", routineId).single(),
     client.from("profiles").select("full_name, logo_url, brand_primary, brand_secondary").eq("id", trainerId).single(),
   ]);
   if (routineError || !routine) throw new Error(`No se pudo cargar la rutina: ${routineError?.message ?? "no encontrada"}`);
@@ -280,7 +277,9 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
     schemaVersion: 1,
     trainer: {
       name: profile.full_name,
-      logoUrl: profile.logo_url,
+      // The routine may carry its own logo for shared PDFs; the profile one is
+      // only the fallback, so publishing one routine never rewrites the others.
+      logoUrl: routine.public_logo_url ?? profile.logo_url,
       primaryColor: profile.brand_primary,
       secondaryColor: profile.brand_secondary,
     },
@@ -352,4 +351,27 @@ export async function revokePublicRoutinePublication(routineId: string, trainerI
     p_trainer_id: trainerId,
   });
   if (error) throw new Error(`No se pudo revocar la publicación: ${error.message}`);
+}
+
+/** Sets or clears the logo used only by this routine's public PDF. */
+export async function setRoutinePublicLogo(input: {
+  routineId: string;
+  trainerId: string;
+  logoUrl: string | null;
+}): Promise<void> {
+  if (input.logoUrl !== null && !isAllowedLogoUrl(input.logoUrl)) {
+    throw new Error("El logo tiene que estar alojado en el almacenamiento de la aplicación.");
+  }
+
+  const client = createAdminClient();
+  const { data, error } = await client
+    .from("routines")
+    .update({ public_logo_url: input.logoUrl })
+    .eq("id", input.routineId)
+    .eq("trainer_id", input.trainerId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) throw new Error(`No se pudo guardar el logo de la rutina: ${error.message}`);
+  if (!data) throw new Error("La rutina no pertenece al entrenador autenticado.");
 }

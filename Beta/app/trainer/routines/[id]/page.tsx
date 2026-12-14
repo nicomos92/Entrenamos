@@ -20,7 +20,7 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
 
   const { data: routine } = await supabase
     .from("routines")
-    .select("id, name, goal, estimated_minutes, status, start_date, end_date, days, start_weekday")
+    .select("id, name, goal, estimated_minutes, status, start_date, end_date, days, start_weekday, public_logo_url")
     .eq("id", id)
     .eq("trainer_id", user.id)
     .single();
@@ -166,9 +166,10 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
       <article className="glass-card rounded-3xl p-5">
         <PublicRoutineControls
           initialToken={publicPublication?.activeVersionId ? publicPublication.publicToken : null}
+          profileLogoUrl={profile.logo_url ?? null}
           routineId={id}
+          routineLogoUrl={routine.public_logo_url ?? null}
           trainerId={user.id}
-          trainerLogoUrl={profile.logo_url ?? null}
         />
       </article>
 

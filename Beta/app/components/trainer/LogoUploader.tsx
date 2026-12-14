@@ -6,15 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 const MAX_SIZE_BYTES = 3 * 1024 * 1024; // 3MB
 
-export function LogoUploader({
-  userId,
-  initialLogoUrl,
-  description = "Este logo lo van a ver tus alumnos al iniciar sesión, para que sepan que están entrando a tu espacio.",
-}: {
-  userId: string;
-  initialLogoUrl: string | null;
-  description?: string;
-}) {
+export function LogoUploader({ userId, initialLogoUrl }: { userId: string; initialLogoUrl: string | null }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(initialLogoUrl);
@@ -107,7 +99,7 @@ export function LogoUploader({
       {status === "done" && <p className="text-sm font-bold text-primary">Logo actualizado.</p>}
       {error && <p className="text-sm font-bold text-[#DC2626]">{error}</p>}
       <p className="text-sm text-text-muted">
-        {description}
+        Este logo lo van a ver tus alumnos al iniciar sesión, para que sepan que están entrando a tu espacio.
       </p>
     </div>
   );
