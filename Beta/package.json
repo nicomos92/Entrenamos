@@ -6,13 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.110.0",
     "lucide-react": "^1.24.0",
     "next": "^16.2.11",
+    "pdfkit": "^0.16.0",
     "react": "latest",
     "react-dom": "latest",
     "xlsx": "^0.18.5"
@@ -23,8 +25,11 @@
     "@types/react-dom": "latest",
     "@types/xlsx": "^0.0.35",
     "autoprefixer": "latest",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.2.11",
     "postcss": "latest",
     "tailwindcss": "^3.4.17",
-    "typescript": "latest"
+    "typescript": "latest",
+    "vitest": "^5.1.2"
   }
 }
