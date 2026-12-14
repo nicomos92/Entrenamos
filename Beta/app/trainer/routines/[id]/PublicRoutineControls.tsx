@@ -1,14 +1,25 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Copy, ExternalLink, Link2, RefreshCw, ShieldOff } from "lucide-react";
+import { Check, Copy, ExternalLink, ImagePlus, Link2, RefreshCw, ShieldOff } from "lucide-react";
 import {
   publishPublicRoutine,
   regeneratePublicRoutinePdf,
   revokePublicRoutine,
 } from "@/app/trainer/routines/actions";
+import { LogoUploader } from "@/app/components/trainer/LogoUploader";
 
-export function PublicRoutineControls({ routineId, initialToken }: { routineId: string; initialToken: string | null }) {
+export function PublicRoutineControls({
+  routineId,
+  initialToken,
+  trainerId,
+  trainerLogoUrl,
+}: {
+  routineId: string;
+  initialToken: string | null;
+  trainerId: string;
+  trainerLogoUrl: string | null;
+}) {
   const [token, setToken] = useState(initialToken);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -64,6 +75,18 @@ export function PublicRoutineControls({ routineId, initialToken }: { routineId: 
         )}
       </div>
       {message && <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-text-muted"><Check size={13} /> {message}</p>}
+      <details className="mt-3 rounded-xl bg-white/50 p-3">
+        <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-primary">
+          <ImagePlus size={14} /> Logo del PDF
+        </summary>
+        <div className="mt-3">
+          <LogoUploader
+            description="Se imprime en el encabezado del PDF público. El logo queda congelado con la publicación, así que después de cambiarlo usá Regenerar PDF."
+            initialLogoUrl={trainerLogoUrl}
+            userId={trainerId}
+          />
+        </div>
+      </details>
     </div>
   );
 }

@@ -11,6 +11,57 @@ import { generatePublicRoutinePdf } from "@/lib/pdf/publicRoutinePdf";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
+const LOGO_MAX_BYTES = 3 * 1024 * 1024;
+const LOGO_FETCH_TIMEOUT_MS = 5000;
+const ALLOWED_LOGO_CONTENT_TYPES = new Set(["image/png", "image/jpeg"]);
+
+/**
+ * The logo URL is written by the trainer's browser, so it is treated as
+ * untrusted input: only our own Storage host (or a local Supabase) may be
+ * fetched, which keeps publication from becoming a server-side request forgery
+ * vector.
+ */
+function isAllowedLogoUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const allowedHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+    if (supabaseUrl) allowedHosts.add(new URL(supabaseUrl).host);
+
+    if (allowedHosts.has(url.hostname) || allowedHosts.has(url.host)) {
+      return url.protocol === "https:" || url.protocol === "http:";
+    }
+    return url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolves the trainer logo once per publication so the PDF stays frozen.
+ * Any failure returns null: a missing logo must never block publishing.
+ */
+export async function loadTrainerLogoBytes(logoUrl: string | null): Promise<Buffer | null> {
+  if (!logoUrl || !isAllowedLogoUrl(logoUrl)) return null;
+
+  try {
+    const response = await fetch(logoUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(LOGO_FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+
+    const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!ALLOWED_LOGO_CONTENT_TYPES.has(contentType)) return null;
+
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > LOGO_MAX_BYTES) return null;
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
 type PublicationRow = {
   id: string;
   routine_id: string;
@@ -265,7 +316,8 @@ export async function buildPublicRoutineSnapshot(routineId: string, trainerId: s
 
 export async function createOrReplacePublicRoutinePdf(input: { routineId: string; trainerId: string }): Promise<PublicRoutinePublication> {
   const snapshot = await buildPublicRoutineSnapshot(input.routineId, input.trainerId);
-  const pdfBytes = await generatePublicRoutinePdf(snapshot);
+  const logo = await loadTrainerLogoBytes(snapshot.trainer.logoUrl);
+  const pdfBytes = await generatePublicRoutinePdf(snapshot, { logo });
   let publication = await loadTrainerPublicRoutinePublication(input.routineId, input.trainerId);
   let createdPublication = false;
 

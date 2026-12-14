@@ -16,7 +16,7 @@ const DIAS_SEMANA_LABEL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves",
 
 export default async function RoutineDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, user } = await requireProfile("trainer");
+  const { supabase, user, profile } = await requireProfile("trainer");
 
   const { data: routine } = await supabase
     .from("routines")
@@ -164,7 +164,12 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
       </article>
 
       <article className="glass-card rounded-3xl p-5">
-        <PublicRoutineControls routineId={id} initialToken={publicPublication?.activeVersionId ? publicPublication.publicToken : null} />
+        <PublicRoutineControls
+          initialToken={publicPublication?.activeVersionId ? publicPublication.publicToken : null}
+          routineId={id}
+          trainerId={user.id}
+          trainerLogoUrl={profile.logo_url ?? null}
+        />
       </article>
 
       <article className="glass-card rounded-3xl p-5">

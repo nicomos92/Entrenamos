@@ -214,6 +214,8 @@ Manually-maintained TypeScript types mirroring the SQL schema live in `Beta/lib/
 - Publishing generates the complete snapshot/PDF before creating a first publication identity. If first persistence fails, the empty identity is deleted where possible. Republishing uploads and registers a new version before the activation RPC atomically supersedes the old one. Revocation atomically marks the active version revoked and clears the active pointer.
 - PDFs live in the private `public-routine-pdfs` bucket and are delivered only by `app/shared/routines/[token]/route.ts`; no anonymous Storage policy or signed URL is used. The route resolves the active version at request time, so the stable URL serves replacements and returns 404 when revoked.
 - The snapshot contains routine prescription and trainer branding only; student, assignment, session, metric, message, and payment data are excluded. Downloaded copies cannot be revoked.
+- The trainer logo is read from `profiles.logo_url` and frozen into the PDF at publication time; changing it requires republishing. The URL is treated as untrusted input: only the configured Supabase Storage host (or a local instance) is fetched, with a timeout, a 3 MB cap, and PNG/JPEG content-type checks. A missing or broken logo falls back to a monogram and never blocks publishing.
+- Every page carries the `Powered by EntrenaMOS | SIMos` signature and a page number in the footer.
 - PDFKit embeds the Geist TrueType font bundled with the installed Next.js package, avoiding operating-system font discovery. Keep Next.js available in the server deployment bundle.
 
 ### `assignments`
