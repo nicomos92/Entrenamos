@@ -2,6 +2,10 @@
 // Si el schema cambia, actualizar este archivo (o generarlo con
 // `supabase gen types typescript` cuando tengas la CLI conectada).
 
+import type { PublicRoutineSnapshot } from "@/lib/data/publicRoutine";
+
+export type PublicRoutineSnapshotJson = PublicRoutineSnapshot;
+
 export type Role = "admin" | "trainer" | "student";
 export type StudentStatus = "activo" | "inactivo";
 export type SessionStatus = "completada" | "incompleta";
@@ -189,6 +193,97 @@ export interface Database {
             columns: ["trainer_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      public_routine_publications: {
+        Row: {
+          id: string;
+          routine_id: string;
+          trainer_id: string;
+          public_token: string;
+          active_version_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          routine_id: string;
+          trainer_id: string;
+          public_token?: string;
+          active_version_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          routine_id: string;
+          trainer_id: string;
+          public_token: string;
+          active_version_id: string | null;
+          updated_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "public_routine_publications_routine_id_fkey";
+            columns: ["routine_id"];
+            isOneToOne: true;
+            referencedRelation: "routines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "public_routine_publications_trainer_id_fkey";
+            columns: ["trainer_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "public_routine_publications_active_version_id_fkey";
+            columns: ["active_version_id"];
+            isOneToOne: false;
+            referencedRelation: "public_routine_versions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      public_routine_versions: {
+        Row: {
+          id: string;
+          publication_id: string;
+          version_number: number;
+          snapshot: PublicRoutineSnapshotJson;
+          storage_path: string;
+          status: "active" | "superseded" | "revoked";
+          published_at: string;
+          superseded_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          publication_id: string;
+          version_number: number;
+          snapshot: PublicRoutineSnapshotJson;
+          storage_path: string;
+          status?: "active" | "superseded" | "revoked";
+          published_at?: string;
+          superseded_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<{
+          version_number: number;
+          snapshot: PublicRoutineSnapshotJson;
+          storage_path: string;
+          status: "active" | "superseded" | "revoked";
+          published_at: string;
+          superseded_at: string | null;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "public_routine_versions_publication_id_fkey";
+            columns: ["publication_id"];
+            isOneToOne: false;
+            referencedRelation: "public_routine_publications";
             referencedColumns: ["id"];
           },
         ];
@@ -699,6 +794,21 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+        activate_public_routine_version: {
+          Args: {
+            p_publication_id: string;
+            p_version_id: string;
+            p_trainer_id: string;
+          };
+          Returns: undefined;
+        };
+        revoke_public_routine_version: {
+          Args: {
+            p_publication_id: string;
+            p_trainer_id: string;
+          };
+          Returns: undefined;
+        };
       get_student_trainer_branding: {
         Args: { p_email: string };
         Returns: {

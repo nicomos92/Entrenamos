@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ListChecks, PlusCircle, CalendarRange, Copy } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { getExercises } from "@/lib/data/trainer";
+import { loadTrainerPublicRoutinePublication } from "@/lib/data/publicRoutineStorage";
 import { DeleteButton } from "@/app/components/shared/DeleteButton";
 import { ActionForm } from "@/app/components/shared/ActionForm";
 import { deleteRoutine, updateRoutine, publishRoutine } from "@/app/trainer/routines/actions";
 import { AddExerciseForm } from "@/app/trainer/routines/[id]/AddExerciseForm";
 import { ExerciseDayList } from "@/app/trainer/routines/[id]/ExerciseDayList";
 import { DuplicateButton, PausarButton } from "@/app/trainer/routines/[id]/RoutineActions";
+import { PublicRoutineControls } from "@/app/trainer/routines/[id]/PublicRoutineControls";
 
 const DIAS_SEMANA_LABEL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
@@ -64,6 +66,7 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
   }));
 
   const days = Math.max(1, routine.days ?? 1);
+  const publicPublication = await loadTrainerPublicRoutinePublication(id, user.id);
 
   return (
     <section className="space-y-5">
@@ -158,6 +161,10 @@ export default async function RoutineDetailPage({ params }: { params: Promise<{ 
             />
           </div>
         </details>
+      </article>
+
+      <article className="glass-card rounded-3xl p-5">
+        <PublicRoutineControls routineId={id} initialToken={publicPublication?.activeVersionId ? publicPublication.publicToken : null} />
       </article>
 
       <article className="glass-card rounded-3xl p-5">

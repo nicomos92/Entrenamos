@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types/form";
+import {
+  createOrReplacePublicRoutinePdf,
+  revokePublicRoutinePublication,
+} from "@/lib/data/publicRoutineStorage";
 
 interface SetRow {
   routine_exercise_id: string;
@@ -12,6 +16,47 @@ interface SetRow {
   weight_kg: number | null;
   unit: "reps" | "time";
   duration_seconds: number | null;
+}
+
+export interface PublicRoutineActionState {
+  success?: boolean;
+  error?: string;
+  publicToken?: string;
+}
+
+async function requireTrainerId(): Promise<string> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  return user.id;
+}
+
+export async function publishPublicRoutine(routineId: string): Promise<PublicRoutineActionState> {
+  try {
+    const trainerId = await requireTrainerId();
+    const publication = await createOrReplacePublicRoutinePdf({ routineId, trainerId });
+    revalidatePath(`/trainer/routines/${routineId}`);
+    revalidatePath("/trainer/routines");
+    return { success: true, publicToken: publication.publicToken };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "No se pudo publicar el PDF." };
+  }
+}
+
+export async function regeneratePublicRoutinePdf(routineId: string): Promise<PublicRoutineActionState> {
+  return publishPublicRoutine(routineId);
+}
+
+export async function revokePublicRoutine(routineId: string): Promise<PublicRoutineActionState> {
+  try {
+    const trainerId = await requireTrainerId();
+    await revokePublicRoutinePublication(routineId, trainerId);
+    revalidatePath(`/trainer/routines/${routineId}`);
+    revalidatePath("/trainer/routines");
+    return { success: true };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "No se pudo revocar el PDF." };
+  }
 }
 
 function parseSetRows(routineExerciseId: string, formData: FormData, sets: number): SetRow[] {

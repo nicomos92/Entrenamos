@@ -6,6 +6,13 @@ import { roleHome } from "@/lib/roleHome";
 const PUBLIC_PATHS = ["/login", "/auth"];
 const ROLE_AREAS = ["/admin", "/trainer", "/student"] as const;
 
+function isPublicPath(path: string): boolean {
+  return (
+    PUBLIC_PATHS.some((publicPath) => path.startsWith(publicPath)) ||
+    path.startsWith("/shared/routines/")
+  );
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -33,7 +40,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((publicPath) => path.startsWith(publicPath));
+  const isPublic = isPublicPath(path);
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

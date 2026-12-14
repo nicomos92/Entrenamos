@@ -208,6 +208,14 @@ Manually-maintained TypeScript types mirroring the SQL schema live in `Beta/lib/
 - Per-routine copy of an exercise's prescription: `sets`, `reps`, `time`, `rest`, `order_index`. This is where a trainer can override an exercise's defaults for a specific routine (the form in `RoutineDetailPage` defaults these fields but they're independent columns, not FKs to the exercise's defaults).
 - **RLS:** trainer CRUD via `exists (routines r where r.trainer_id = auth.uid())`; student read-only via active assignment.
 
+### Public routine PDF publications
+- **Defined in:** `0021_public_routine_sharing.sql`; atomic activation and revocation RPCs are in `0022_activate_public_routine_version.sql` and `0023_revoke_public_routine_version.sql`.
+- `public_routine_publications` is the stable per-routine identity and bearer token. `public_routine_versions` stores immutable JSON snapshots and private Storage paths; only one version is active at a time.
+- Publishing generates the complete snapshot/PDF before creating a first publication identity. If first persistence fails, the empty identity is deleted where possible. Republishing uploads and registers a new version before the activation RPC atomically supersedes the old one. Revocation atomically marks the active version revoked and clears the active pointer.
+- PDFs live in the private `public-routine-pdfs` bucket and are delivered only by `app/shared/routines/[token]/route.ts`; no anonymous Storage policy or signed URL is used. The route resolves the active version at request time, so the stable URL serves replacements and returns 404 when revoked.
+- The snapshot contains routine prescription and trainer branding only; student, assignment, session, metric, message, and payment data are excluded. Downloaded copies cannot be revoked.
+- PDFKit embeds the Geist TrueType font bundled with the installed Next.js package, avoiding operating-system font discovery. Keep Next.js available in the server deployment bundle.
+
 ### `assignments`
 - **Defined in:** `0001_init.sql`.
 - **Key fields:** `id`, `trainer_id`, `student_id`, `routine_id`, `active` (boolean), `assigned_at`.
@@ -277,6 +285,13 @@ All Server Actions are files marked `"use server"` at the top and live in per-fe
 None of these Server Actions perform an explicit `role === "trainer"` check inside the function body — authorization is delegated entirely to (a) the page-level `requireProfile(role)` gate that renders the form in the first place, and (b) Postgres RLS on the underlying table. This means the actions are technically callable by any authenticated user who knows the function exists (Next.js Server Actions are just POST endpoints keyed by an obfuscated ID), but RLS ultimately blocks unauthorized writes at the database layer.
 
 ---
+
+Public routine sharing adds two server entry points beyond the auth callback:
+
+- `app/trainer/routines/actions.ts`: publish, regenerate, and revoke actions require an authenticated trainer and validate routine ownership before using the server-only admin client.
+- `app/shared/routines/[token]/route.ts`: public `GET` endpoint for the stable PDF URL. It accepts only the 48-character hex token, reads the active version from private Storage, returns `application/pdf`, and responds with 404 for invalid or revoked links. The middleware exemption is limited to this route prefix; ordinary private routes remain protected.
+
+Publication lifecycle, versioning, private Storage, cleanup behavior, and the downloaded-copy limitation are documented under [Public routine PDF publications](#public-routine-pdf-publications).
 
 ## 5. Authentication & Authorization
 
