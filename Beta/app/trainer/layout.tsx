@@ -18,6 +18,11 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/ayuda", label: "Ayuda", icon: "CircleHelp" },
 ];
 
+const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) =>
+  ["/trainer", "/trainer/students", "/trainer/exercises", "/trainer/routines", "/trainer/agenda"].includes(item.href),
+);
+const MOBILE_OVERFLOW_ITEMS = NAV_ITEMS.filter((item) => !MOBILE_NAV_ITEMS.includes(item));
+
 export default async function TrainerLayout({ children }: { children: React.ReactNode }) {
   const { profile, user } = await requireProfile("trainer");
 
@@ -35,7 +40,7 @@ export default async function TrainerLayout({ children }: { children: React.Reac
         </div>
         <div className="animate-in">{children}</div>
       </main>
-      <SectionNav items={NAV_ITEMS} />
+      <SectionNav items={MOBILE_NAV_ITEMS} overflowItems={MOBILE_OVERFLOW_ITEMS} />
     </div>
   );
 }

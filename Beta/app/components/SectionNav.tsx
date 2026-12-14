@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Icons from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export interface NavItem {
@@ -24,7 +25,15 @@ function NavIndicator({ active }: { active: boolean }) {
   );
 }
 
-export function SectionNav({ items, variant = "bottom" }: { items: NavItem[]; variant?: "bottom" | "sidebar" }) {
+export function SectionNav({
+  items,
+  overflowItems = [],
+  variant = "bottom",
+}: {
+  items: NavItem[];
+  overflowItems?: NavItem[];
+  variant?: "bottom" | "sidebar";
+}) {
   const pathname = usePathname();
 
   function isActive(href: string) {
@@ -63,7 +72,7 @@ export function SectionNav({ items, variant = "bottom" }: { items: NavItem[]; va
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[440px] border-t border-white/50 bg-white/80 px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-all lg:hidden">
-      <div className="relative grid gap-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      <div className="relative grid gap-1" style={{ gridTemplateColumns: `repeat(${items.length + (overflowItems.length ? 1 : 0)}, minmax(0, 1fr))` }}>
         {items.map((item) => {
           const Icon = typeof item.icon === "string" ? resolveIcon(item.icon) : item.icon;
           const active = isActive(item.href);
@@ -85,6 +94,30 @@ export function SectionNav({ items, variant = "bottom" }: { items: NavItem[]; va
             </Link>
           );
         })}
+        {overflowItems.length > 0 && (
+          <details className="group relative">
+            <summary className="flex cursor-pointer list-none flex-col items-center gap-0.5 rounded-xl px-2 py-2 text-center text-[11px] font-bold text-text-muted">
+              <MoreHorizontal size={19} />
+              Más
+            </summary>
+            <div className="absolute bottom-full right-0 mb-2 min-w-48 rounded-2xl border border-white/60 bg-white/95 p-2 shadow-xl backdrop-blur-xl">
+              {overflowItems.map((item) => {
+                const Icon = typeof item.icon === "string" ? resolveIcon(item.icon) : item.icon;
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold ${active ? "bg-soft text-primary" : "text-text-muted"}`}
+                    href={item.href}
+                    key={item.href}
+                  >
+                    <Icon size={18} />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </details>
+        )}
       </div>
     </nav>
   );
