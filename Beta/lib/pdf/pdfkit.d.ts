@@ -17,6 +17,7 @@ declare module "pdfkit/js/pdfkit.standalone.js" {
     fillColor(color: string): this;
     font(src: string | Buffer, family?: string, size?: number): this;
     fontSize(size: number): this;
+    heightOfString(text: string, options?: Record<string, unknown>): number;
     image(src: string | Buffer, x?: number, y?: number, options?: Record<string, unknown>): this;
     lineGap(value: number): this;
     lineTo(x: number, y: number): this;

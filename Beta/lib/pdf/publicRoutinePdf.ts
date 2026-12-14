@@ -14,6 +14,8 @@ const LOGO_BOX = 64;
 const BODY_COLOR = "#243047";
 const MUTED_COLOR = "#64748b";
 const BORDER_COLOR = "#e2e8f0";
+const DEFAULT_PRIMARY_COLOR = "#16724b";
+const DEFAULT_SECONDARY_COLOR = "#eef5f0";
 
 /** Brand signature printed at the bottom of every generated page. */
 export const PDF_BRAND_SIGNATURE = "Powered by EntrenaMOS | SIMos";
@@ -74,8 +76,8 @@ export function generatePublicRoutinePdf(
 
     for (const [dayNumber, exercises] of groupExercisesByDay(snapshot.exercises)) {
       ensureSpace(document, 72);
-      drawDayHeading(document, dayNumber);
-      for (const exercise of exercises) drawExercise(document, exercise);
+      drawDayHeading(document, dayNumber, snapshot);
+      for (const exercise of exercises) drawExercise(document, exercise, snapshot);
     }
 
     document.end();
@@ -106,22 +108,29 @@ function drawHeader(
   snapshot: PublicRoutineSnapshot,
   logo: Buffer | null,
 ): void {
-  const primaryColor = snapshot.trainer.primaryColor ?? "#2563eb";
-  const secondaryColor = snapshot.trainer.secondaryColor ?? "#eff6ff";
+  const primaryColor = safeHexColor(snapshot.trainer.primaryColor, DEFAULT_PRIMARY_COLOR);
+  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
   const logoX = PAGE_MARGIN + CONTENT_WIDTH - 20 - LOGO_BOX;
   const logoY = PAGE_MARGIN + 14;
   const textWidth = CONTENT_WIDTH - 20 - 20 - LOGO_BOX - 12;
 
-  document.roundedRect(PAGE_MARGIN, PAGE_MARGIN, CONTENT_WIDTH, 92, 12).fillColor(secondaryColor).fill();
-  document.fillColor(primaryColor).fontSize(20).text(snapshot.trainer.name, PAGE_MARGIN + 20, PAGE_MARGIN + 18, {
+  document.roundedRect(PAGE_MARGIN, PAGE_MARGIN, CONTENT_WIDTH, 104, 12).fillColor(secondaryColor).fill();
+  document.save();
+  document.roundedRect(PAGE_MARGIN, PAGE_MARGIN, 7, 104, 3).fillColor(primaryColor).fill();
+  document.restore();
+  document.fillColor(primaryColor).fontSize(9).text("PLAN DE ENTRENAMIENTO", PAGE_MARGIN + 20, PAGE_MARGIN + 14, {
     width: textWidth,
     ellipsis: true,
   });
-  document.fillColor(BODY_COLOR).fontSize(26).text(snapshot.routine.name, PAGE_MARGIN + 20, PAGE_MARGIN + 47, {
+  document.fillColor(BODY_COLOR).fontSize(22).text(snapshot.routine.name, PAGE_MARGIN + 20, PAGE_MARGIN + 31, {
     width: textWidth,
     ellipsis: true,
   });
-  document.fillColor(MUTED_COLOR).fontSize(9).text("Rutina p\u00fablica \u00b7 EntrenaMos", PAGE_MARGIN + 20, PAGE_MARGIN + 78);
+  document.fillColor(MUTED_COLOR).fontSize(10).text(`Preparada por ${snapshot.trainer.name}`, PAGE_MARGIN + 20, PAGE_MARGIN + 62, {
+    width: textWidth,
+    ellipsis: true,
+  });
+  document.fillColor(MUTED_COLOR).fontSize(8).text("ENTRENAMIENTO · SALUD · BIENESTAR", PAGE_MARGIN + 20, PAGE_MARGIN + 83);
   drawTrainerLogo(document, snapshot, logo, logoX, logoY, primaryColor);
 }
 
@@ -189,47 +198,211 @@ function drawPageFooter(document: PDFDocument, pageNumber: number): void {
 }
 
 function drawRoutineMetadata(document: PDFDocument, snapshot: PublicRoutineSnapshot): void {
-  document.moveDown(2);
-  document.fillColor(BODY_COLOR).fontSize(11).text(snapshot.routine.goal || "Objetivo no especificado");
-  document.fillColor(MUTED_COLOR).fontSize(10).text([
+  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const startY = document.y + 18;
+  const metadata = [
     `${snapshot.routine.days} ${snapshot.routine.days === 1 ? "d\u00eda" : "d\u00edas"}`,
     `${snapshot.routine.estimatedMinutes} min estimados`,
     formatDateRange(snapshot.routine.startDate, snapshot.routine.endDate),
-  ].filter(Boolean).join("  \u00b7  "));
-  document.moveDown(1.5);
-}
+  ].filter((value): value is string => Boolean(value));
 
-function drawDayHeading(document: PDFDocument, dayNumber: number): void {
-  document.fillColor("#2563eb").fontSize(15).text(`D\u00eda ${dayNumber}`);
-  document.moveDown(0.4);
-}
-
-function drawExercise(document: PDFDocument, exercise: PublicRoutineExercise): void {
-  const lineHeight = 16;
-  const instructional = Boolean(exercise.description);
-  const descriptionLines = instructional ? Math.max(1, Math.ceil((exercise.description?.length ?? 0) / 90)) : 0;
-  const detailLines = exercise.setsDetail.length || exercise.sets;
-  const blockHeight = instructional ? 48 + descriptionLines * 13 : 34 + detailLines * lineHeight;
-  ensureSpace(document, blockHeight);
-
-  const startY = document.y;
-  document.lineWidth(1).roundedRect(PAGE_MARGIN, startY, CONTENT_WIDTH, blockHeight, 8).strokeColor(BORDER_COLOR).stroke();
-  document.fillColor(BODY_COLOR).fontSize(12).text(exercise.name, PAGE_MARGIN + 14, startY + 12, { width: 340 });
-  if (instructional) {
-    document.fillColor(MUTED_COLOR).fontSize(9).text(exercise.description ?? "", PAGE_MARGIN + 14, startY + 31, { width: 460 });
-    document.y = startY + blockHeight + 12;
-    return;
-  }
-  document.fillColor(MUTED_COLOR).fontSize(9).text(formatExerciseSummary(exercise), PAGE_MARGIN + 14, startY + 28, { width: 460 });
-  exercise.setsDetail.forEach((set, index) => {
-    document.fillColor(BODY_COLOR).fontSize(9).text(formatSet(set, index), PAGE_MARGIN + 24, startY + 48 + index * lineHeight, { width: 450 });
+  document.fillColor(BODY_COLOR).fontSize(11).text(snapshot.routine.goal || "Objetivo no especificado", PAGE_MARGIN, startY);
+  document.fillColor(MUTED_COLOR).fontSize(9).text(metadata.join("  \u00b7  "), PAGE_MARGIN, startY + 17, {
+    width: CONTENT_WIDTH,
+    ellipsis: true,
   });
-  document.y = startY + blockHeight + 12;
+  document.moveTo(PAGE_MARGIN, startY + 39).lineTo(PAGE_MARGIN + CONTENT_WIDTH, startY + 39)
+    .lineWidth(1).strokeColor(secondaryColor).stroke();
+  document.y = startY + 52;
 }
 
-function ensureSpace(document: PDFDocument, requiredHeight: number): void {
+function drawDayHeading(document: PDFDocument, dayNumber: number, snapshot: PublicRoutineSnapshot): void {
+  const primaryColor = safeHexColor(snapshot.trainer.primaryColor, DEFAULT_PRIMARY_COLOR);
+  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const headingY = document.y + 2;
+  document.roundedRect(PAGE_MARGIN, headingY, CONTENT_WIDTH, 25, 5).fillColor(secondaryColor).fill();
+  document.fillColor(primaryColor).fontSize(11).text(`D\u00cdA ${String(dayNumber).padStart(2, "0")}`, PAGE_MARGIN + 10, headingY + 7);
+  document.y = headingY + 35;
+}
+
+function drawExercise(
+  document: PDFDocument,
+  exercise: PublicRoutineExercise,
+  snapshot: PublicRoutineSnapshot,
+): void {
+  const primaryColor = safeHexColor(snapshot.trainer.primaryColor, DEFAULT_PRIMARY_COLOR);
+  const secondaryColor = safeBackgroundColor(safeHexColor(snapshot.trainer.secondaryColor, DEFAULT_SECONDARY_COLOR));
+  const contentX = PAGE_MARGIN + 14;
+  const contentWidth = CONTENT_WIDTH - 28;
+  const freeText = isFreeTextExercise(exercise);
+  const hasPrescription = exercise.setsDetail.length > 0 || exercise.sets > 0;
+  const description = exercise.description?.trim() ?? "";
+  const summary = hasPrescription ? formatExerciseSummary(exercise) : "";
+  drawExerciseHeading(document, exercise.name, summary, primaryColor, secondaryColor);
+
+  if (description) {
+    drawInstructionPages(document, exercise.name, description, primaryColor, secondaryColor, contentX, contentWidth);
+  } else if (freeText) {
+    document.fillColor(MUTED_COLOR).fontSize(9).text("Indicaci\u00f3n libre", contentX, document.y);
+    document.y += 16;
+  }
+
+  if (!freeText) {
+    drawSetRows(document, exercise, primaryColor, secondaryColor, contentX, contentWidth);
+  }
+  document.y += 7;
+}
+
+function drawExerciseHeading(
+  document: PDFDocument,
+  name: string,
+  summary: string,
+  primaryColor: string,
+  secondaryColor: string,
+  continuation = false,
+): void {
+  ensureSpace(document, 42);
+  const y = document.y;
+  document.roundedRect(PAGE_MARGIN, y, CONTENT_WIDTH, 38, 6).fillColor(secondaryColor).fill();
+  document.save();
+  document.roundedRect(PAGE_MARGIN, y, 3, 38, 2).fillColor(primaryColor).fill();
+  document.restore();
+  document.fillColor(BODY_COLOR).fontSize(10).text(
+    continuation ? `${name} (continuaci\u00f3n)` : name,
+    PAGE_MARGIN + 14,
+    y + (summary ? 6 : 12),
+    { width: CONTENT_WIDTH - 28, ellipsis: true },
+  );
+  if (summary) {
+    document.fillColor(primaryColor).fontSize(8).text(summary, PAGE_MARGIN + 14, y + 23, {
+      width: CONTENT_WIDTH - 28,
+      ellipsis: true,
+    });
+  }
+  document.y = y + 45;
+}
+
+function drawInstructionPages(
+  document: PDFDocument,
+  name: string,
+  description: string,
+  primaryColor: string,
+  secondaryColor: string,
+  contentX: number,
+  contentWidth: number,
+): void {
+  const lines = wrapTextLines(document, description, contentWidth - 14, 9);
+  let lineIndex = 0;
+
+  while (lineIndex < lines.length) {
+    if (ensureSpace(document, 48)) {
+      drawExerciseHeading(document, name, "", primaryColor, secondaryColor, true);
+    }
+    const availableHeight = document.page.height - document.page.margins.bottom - document.y - 14;
+    const maxLines = Math.max(1, Math.floor((availableHeight - 10) / 13));
+    const pageLines = lines.slice(lineIndex, lineIndex + maxLines);
+    const boxHeight = pageLines.length * 13 + 10;
+    const y = document.y;
+    document.roundedRect(contentX, y, contentWidth, boxHeight, 4).fillColor(secondaryColor).fill();
+    document.fillColor(BODY_COLOR).fontSize(9).text(pageLines.join("\n"), contentX + 7, y + 5, {
+      width: contentWidth - 14,
+      lineGap: 2,
+    });
+    document.y = y + boxHeight + 8;
+    lineIndex += pageLines.length;
+  }
+}
+
+function drawSetRows(
+  document: PDFDocument,
+  exercise: PublicRoutineExercise,
+  primaryColor: string,
+  secondaryColor: string,
+  contentX: number,
+  contentWidth: number,
+): void {
+  for (const sets of chunk(exercise.setsDetail, 3)) {
+    if (ensureSpace(document, 28)) {
+      drawExerciseHeading(document, exercise.name, "", primaryColor, secondaryColor, true);
+    }
+    const rowY = document.y;
+    const gap = 7;
+    const cellWidth = (contentWidth - gap * 2) / 3;
+    sets.forEach((set, columnIndex) => {
+      const cellX = contentX + columnIndex * (cellWidth + gap);
+      document.roundedRect(cellX, rowY, cellWidth, 21, 4).fillColor(secondaryColor).fill();
+      document.fillColor(MUTED_COLOR).fontSize(7).text(`SERIE ${set.setNumber}`, cellX + 6, rowY + 3, {
+        width: cellWidth - 12,
+        ellipsis: true,
+      });
+      document.fillColor(BODY_COLOR).fontSize(8).text(formatSet(set, set.setNumber - 1), cellX + 6, rowY + 11, {
+        width: cellWidth - 12,
+        ellipsis: true,
+      });
+    });
+    document.y = rowY + 28;
+  }
+}
+
+function wrapTextLines(document: PDFDocument, value: string, width: number, fontSize: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of value.split(/\r?\n/)) {
+    let currentLine = "";
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      if (document.widthOfString(candidate, { fontSize }) <= width) {
+        currentLine = candidate;
+      } else if (!currentLine) {
+        let fragment = "";
+        for (const character of word) {
+          if (fragment && document.widthOfString(fragment + character, { fontSize }) > width) {
+            lines.push(fragment);
+            fragment = character;
+          } else {
+            fragment += character;
+          }
+        }
+        currentLine = fragment;
+      } else {
+        lines.push(currentLine);
+        currentLine = word;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
+  }
+  return lines.length ? lines : [""];
+}
+
+function isFreeTextExercise(exercise: PublicRoutineExercise): boolean {
+  return exercise.sets === 0 && exercise.reps === null && !exercise.time && exercise.setsDetail.length === 0;
+}
+
+function safeHexColor(value: string | null, fallback: string): string {
+  return value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+}
+
+function safeBackgroundColor(color: string): string {
+  const channels = color.slice(1).match(/[\da-f]{2}/gi)?.map((channel) => Number.parseInt(channel, 16)) ?? [];
+  if (channels.length !== 3) return DEFAULT_SECONDARY_COLOR;
+  const luminance = channels.reduce((total, channel) => total + channel / 255, 0) / 3;
+  if (luminance >= 0.82) return color;
+  const tinted = channels.map((channel) => Math.round(channel + (255 - channel) * 0.9));
+  return `#${tinted.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let index = 0; index < items.length; index += size) result.push(items.slice(index, index + size));
+  return result;
+}
+
+function ensureSpace(document: PDFDocument, requiredHeight: number): boolean {
   const bottom = document.page.height - document.page.margins.bottom;
-  if (document.y + requiredHeight > bottom) document.addPage();
+  if (document.y + requiredHeight > bottom) {
+    document.addPage();
+    return true;
+  }
+  return false;
 }
 
 function groupExercisesByDay(exercises: PublicRoutineExercise[]): Map<number, PublicRoutineExercise[]> {

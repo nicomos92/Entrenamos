@@ -127,6 +127,54 @@ describe("public routine PDF", () => {
     expectValidPdf(bytes);
   });
 
+  it("keeps exercise instructions together with their selected series format", async () => {
+    const bytes = await generatePublicRoutinePdf(
+      snapshot({
+        exercises: [{
+          dayNumber: 1,
+          orderIndex: 0,
+          name: "Sentadilla pausada",
+          description: "Descendé en tres segundos y sostené abajo.",
+          sets: 2,
+          reps: 8,
+          time: null,
+          restSeconds: 60,
+          intensityPercent: null,
+          setsDetail: [
+            { setNumber: 1, reps: 8, weightKg: 20, unit: "reps", durationSeconds: null },
+            { setNumber: 2, reps: 8, weightKg: 22, unit: "reps", durationSeconds: null },
+          ],
+        }],
+      }),
+    );
+
+    expectValidPdf(bytes);
+  });
+
+  it("paginates a long free-text exercise instead of overflowing the page", async () => {
+    const description = Array.from({ length: 700 }, () => "Mantené una postura estable y controlá cada movimiento.").join(" ");
+    const bytes = await generatePublicRoutinePdf(
+      snapshot({
+        exercises: [{
+          dayNumber: 1,
+          orderIndex: 0,
+          name: "Indicaciones extensas",
+          description,
+          sets: 0,
+          reps: null,
+          time: null,
+          restSeconds: 0,
+          intensityPercent: null,
+          setsDetail: [],
+        }],
+      }),
+    );
+    const pageCount = Number(/\/Count (\d+)/.exec(bytes.toString("latin1"))?.[1] ?? "0");
+
+    expectValidPdf(bytes);
+    expect(pageCount).toBeGreaterThan(1);
+  });
+
   it("handles accented and emoji content through the Unicode font path", async () => {
     const bytes = await generatePublicRoutinePdf(
       snapshot({
